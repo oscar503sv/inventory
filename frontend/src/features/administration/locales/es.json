@@ -1,0 +1,16 @@
+{
+  "administration": {
+    "users": {
+      "title": "Usuarios",
+      "description": "Cuentas, roles, permisos y alcance por bodega."
+    },
+    "warehouses": {
+      "title": "Bodegas",
+      "description": "Bodegas disponibles y su estado operativo."
+    },
+    "audit": {
+      "title": "Auditoría",
+      "description": "Registro de cambios de acceso y operaciones del inventario."
+    }
+  }
+}

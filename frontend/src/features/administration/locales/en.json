@@ -1,0 +1,16 @@
+{
+  "administration": {
+    "users": {
+      "title": "Users",
+      "description": "Accounts, roles, permissions and warehouse scope."
+    },
+    "warehouses": {
+      "title": "Warehouses",
+      "description": "Available warehouses and their operational status."
+    },
+    "audit": {
+      "title": "Audit",
+      "description": "Access changes and inventory operations log."
+    }
+  }
+}

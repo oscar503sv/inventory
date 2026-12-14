@@ -1,0 +1,16 @@
+{
+  "inventory": {
+    "stock": {
+      "title": "Existencias",
+      "description": "Saldos por bodega con filtros visibles y paginación del servidor."
+    },
+    "movements": {
+      "title": "Movimientos",
+      "description": "Entradas, salidas, transferencias y ajustes con trazabilidad completa."
+    },
+    "kardex": {
+      "title": "Kardex",
+      "description": "Historial de un producto por bodega con saldos de apertura y cierre."
+    }
+  }
+}

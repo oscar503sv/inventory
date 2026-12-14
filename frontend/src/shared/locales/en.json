@@ -1,0 +1,85 @@
+{
+  "common": {
+    "appName": "Inventory ERP",
+    "skipToContent": "Skip to content",
+    "loading": "Loading…",
+    "close": "Close",
+    "language": "Language",
+    "pendingTitle": "Section in progress",
+    "pendingDescription": "The application shell is ready. The screens for this section arrive in the next delivery.",
+    "backToHome": "Back to home",
+    "retry": "Try again"
+  },
+  "nav": {
+    "primary": "Primary navigation",
+    "breadcrumb": "Breadcrumb",
+    "openMenu": "Open navigation menu",
+    "mobileTitle": "Navigation",
+    "mobileDescription": "Sections available according to your permissions.",
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar",
+    "empty": "No sections are available for your current permissions.",
+    "sections": {
+      "operation": "Operation",
+      "catalog": "Catalog",
+      "administration": "Administration"
+    },
+    "items": {
+      "stock": "Stock",
+      "movements": "Movements",
+      "kardex": "Kardex",
+      "products": "Products",
+      "categories": "Categories",
+      "units": "Units",
+      "users": "Users",
+      "warehouses": "Warehouses",
+      "audit": "Audit"
+    }
+  },
+  "theme": {
+    "toggle": "Change theme",
+    "current": "Current theme: {{mode}}",
+    "modes": {
+      "light": "light",
+      "dark": "dark",
+      "system": "system"
+    }
+  },
+  "warehouse": {
+    "placeholder": "All warehouses",
+    "pending": "The warehouse selector will be available after signing in."
+  },
+  "account": {
+    "menu": "Account menu",
+    "title": "Account",
+    "signedOut": "Not signed in",
+    "profile": "Profile",
+    "signOut": "Sign out"
+  },
+  "errors": {
+    "network": "Could not reach the server. Check your connection and try again.",
+    "invalidResponse": "The server returned an unexpected response.",
+    "unknown": "An unexpected error occurred. Try again.",
+    "status": {
+      "badRequest": "The request is invalid. Check the submitted data.",
+      "unauthorized": "Your session is invalid or has expired. Sign in again.",
+      "forbidden": "You do not have permission to perform this action.",
+      "notFound": "The requested resource does not exist.",
+      "conflict": "The operation conflicts with existing data. Reload and try again.",
+      "unprocessable": "The operation breaks an inventory rule.",
+      "tooManyRequests": "Too many attempts. Wait a moment and try again.",
+      "serverError": "The server could not complete the operation. Try again later."
+    }
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The requested address does not exist or has moved.",
+    "action": "Back to home"
+  },
+  "errorBoundary": {
+    "title": "This page could not be displayed",
+    "description": "An unexpected error occurred. Reload the page or go back home.",
+    "reload": "Reload",
+    "home": "Go home"
+  }
+}

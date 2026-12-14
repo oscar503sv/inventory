@@ -1,0 +1,16 @@
+{
+  "inventory": {
+    "stock": {
+      "title": "Stock",
+      "description": "Balances per warehouse with visible filters and server-side pagination."
+    },
+    "movements": {
+      "title": "Movements",
+      "description": "Entries, exits, transfers and adjustments with full traceability."
+    },
+    "kardex": {
+      "title": "Kardex",
+      "description": "Product history per warehouse with opening and closing balances."
+    }
+  }
+}
