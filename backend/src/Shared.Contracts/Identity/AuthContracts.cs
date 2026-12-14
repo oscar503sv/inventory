@@ -1,8 +1,10 @@
 namespace Shared.Contracts.Identity;
 
+public sealed record RefreshTokenRequest(string? RefreshToken);
+
 public sealed record AuthResultDto(
     string AccessToken,
-    string RefreshToken,
+    string? RefreshToken,
     DateTime AccessTokenExpiresAtUtc,
     Guid UserId,
     string Email,

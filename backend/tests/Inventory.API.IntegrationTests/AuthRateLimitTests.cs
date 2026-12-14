@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Shared.Contracts.Identity;
 
 namespace Inventory.API.IntegrationTests;
 
@@ -85,17 +84,24 @@ public sealed class AuthRateLimitTests(PostgresApiFixture fixture) : IClassFixtu
         Assert.Equal(HttpStatusCode.Unauthorized, recovered.StatusCode);
     }
 
-    [Fact]
-    public async Task Refresh_uses_the_same_account_budget_as_login_from_other_addresses()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Refresh_uses_the_same_account_budget_as_login_from_other_addresses(bool useCookie)
     {
         using var factory = Factory(ipLimit: 100, accountLimit: 1);
         using var client = factory.CreateClient();
         using var login = await client.SendAsync(Login(TestAdmin.Email, "192.0.2.10",
             TestAdmin.Password));
         login.EnsureSuccessStatusCode();
-        var auth = (await login.Content.ReadFromJsonAsync<AuthResultDto>())!;
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/refresh")
-        { Content = JsonContent.Create(new { auth.RefreshToken }) };
+        var refreshToken = RefreshCookieHeaders.Token(login);
+        using var request = useCookie
+            ? RefreshCookieHeaders.RefreshRequest(refreshToken)
+            : new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/refresh")
+            {
+                Content = JsonContent.Create(new { refreshToken })
+            };
+        if (useCookie) request.Content = JsonContent.Create(new { refreshToken = "unknown-body-token" });
         request.Headers.Add("X-Forwarded-For", "192.0.2.11");
         request.Headers.Add("X-Test-Peer", "127.0.0.1");
         await AssertLimited(await client.SendAsync(request));

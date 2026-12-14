@@ -40,6 +40,18 @@ public sealed class RuntimeSettingsTests
     [InlineData("Jwt:AccessTokenMinutes", "0")]
     [InlineData("Jwt:AccessTokenMinutes", "61")]
     [InlineData("Jwt:RefreshTokenDays", "31")]
+    [InlineData("Cors:AllowedOrigins", "https://app.example.com")]
+    [InlineData("Cors:AllowedOrigins:0", "")]
+    [InlineData("Cors:AllowedOrigins:0", "*")]
+    [InlineData("Cors:AllowedOrigins:0", "https://*.example.com")]
+    [InlineData("Cors:AllowedOrigins:0", "ftp://app.example.com")]
+    [InlineData("Cors:AllowedOrigins:0", "app.example.com")]
+    [InlineData("Cors:AllowedOrigins:0", "https://app.example.com/")]
+    [InlineData("Cors:AllowedOrigins:0", "https://app.example.com/path")]
+    [InlineData("Cors:AllowedOrigins:0", "https://app.example.com?query")]
+    [InlineData("Cors:AllowedOrigins:0", "https://app.example.com#fragment")]
+    [InlineData("Cors:AllowedOrigins:0", "https://user@app.example.com")]
+    [InlineData("Cors:AllowedOrigins:0", "https://good.example.com,https://bad.example.com")]
     public void test_invalid_runtime_configuration_fails_before_startup(string key, string value)
     {
         var config = Defaults();

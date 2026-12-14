@@ -103,8 +103,8 @@ La suite PostgreSQL incluye aislamiento por bodega, Allow/Deny, limpieza de audi
 - `PUT /api/v1/users/{id}/access`: reemplaza el conjunto completo de accesos. Requiere **ambos** permisos `users.manage` y `roles.manage`, al igual que crear usuarios. Las listas vacías retiran asignaciones; una excepción con el mismo permiso actualiza su tipo.
 - `GET /api/v1/permissions?offset=0&limit=100`: catálogo de UUID y códigos, requiere `roles.manage`; máximo 100 resultados.
 - `GET /api/v1/users/me`: perfil, permisos efectivos y UUID de bodegas del usuario autenticado, sin exigir permisos administrativos.
-- `POST /api/v1/auth/logout`: revoca todos los refresh tokens del usuario autenticado, en todos los dispositivos; responde `204` y admite repetición.
-- `DELETE /api/v1/users/{id}/sessions`: revocación administrativa de todos los refresh tokens del usuario; requiere `users.manage`.
+- `POST /api/v1/auth/logout` revoca las sesiones del usuario autenticado en todos sus dispositivos. Requiere un access token Bearer vigente y responde `204` con una cookie expirada.
+- `DELETE /api/v1/users/{id}/sessions` requiere `users.manage` y revoca todas las sesiones del usuario indicado. También expira la cookie del solicitante si revoca sus propias sesiones.
 
 Ejemplo del cuerpo de actualización de accesos:
 
@@ -163,6 +163,10 @@ Los errores de las consultas, los rechazos de autorización y readiness usan `ap
 
 `appsettings.json` conserva configuración común sin contraseñas ni clave JWT; los archivos de ambiente definen los comportamientos de inicialización. Las variables de entorno tienen precedencia. Se validan al arrancar conexión PostgreSQL, emisor y audiencia JWT, clave de firma de al menos 32 bytes, duración del acceso (1–60 minutos), refresh (1–30 días), el límite absoluto de renovación (1–90 días) y la pareja opcional de credenciales iniciales. `Database__InitializeOnStartup` permite configurar explícitamente la inicialización; `--migrate-only` la ejecuta de forma deliberada y termina sin abrir HTTP.
 
+CORS se configura con `Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1` y los índices siguientes. Cada entrada debe ser un origen HTTP o HTTPS absoluto, con puerto si corresponde, sin barra final, ruta, credenciales, query, fragmento ni comodines. Una lista vacía desactiva CORS. Solo Development incluye `http://localhost:5173` por defecto. La API permite credenciales y las cabeceras de solicitud `Authorization`, `Content-Type`, `X-Requested-With` y `X-Correlation-Id`. También expone `X-Correlation-Id` en la respuesta.
+
+La cookie usa `SameSite=Strict` por defecto, incluso entre orígenes que pertenecen al mismo sitio. Para una SPA alojada en otro sitio, configura su origen exacto y activa `Cors__AllowCrossSiteRefreshCookie=true` para emitir `SameSite=None`. Sirve la API mediante HTTPS en ese caso. El navegador puede bloquear cookies de terceros según su configuración.
+
 Para Staging/Production, proporcionar `ConnectionStrings__Postgres`, `Jwt__SigningKey`, `ASPNETCORE_ENVIRONMENT` y, si difieren de los valores comunes, `Jwt__Issuer`/`Jwt__Audience`. Crear una base independiente y aplicar las migraciones con un rol autorizado antes de servir tráfico:
 
 ```bash
@@ -183,7 +187,7 @@ La suite incluye filtros y permisos de auditoría, altas/cambios/bajas de asigna
 
 ### Límites de autenticación y proxies (OZK-51)
 
-`POST /api/v1/auth/login` y `POST /api/v1/auth/refresh` comparten la política `authentication`: por defecto, 10 solicitudes por IP y 5 por cuenta en una ventana de 60 segundos, sin cola. Cuentan los intentos exitosos y fallidos; agotar el presupuesto bloquea temporalmente esa IP o cuenta hasta que termina su ventana. El email se normaliza igual que en login (trim y minúsculas); refresh resuelve la cuenta desde el hash del token, incluso si ya está revocado. Los tokens desconocidos quedan protegidos por el límite de IP. Las particiones de cuenta retienen una huella SHA-256 del email, nunca contraseñas ni tokens. IPv4 y su representación IPv6 mapeada comparten presupuesto; las IPv6 se agrupan por `/64`.
+`POST /api/v1/auth/login` y `POST /api/v1/auth/refresh` comparten la política `authentication`: por defecto, 10 solicitudes por IP y 5 por cuenta en una ventana de 60 segundos, sin cola. Cuentan los intentos exitosos y fallidos; agotar el presupuesto bloquea temporalmente esa IP o cuenta hasta que termina su ventana. El email se normaliza igual que en login (trim y minúsculas); refresh resuelve la cuenta desde el hash del token efectivo (cookie primero, cuerpo como alternativa), incluso si ya está revocado. Los tokens desconocidos quedan protegidos por el límite de IP. Las particiones de cuenta retienen una huella SHA-256 del email, nunca contraseñas ni tokens. IPv4 y su representación IPv6 mapeada comparten presupuesto; las IPv6 se agrupan por `/64`.
 
 Se configuran con `AuthRateLimit__IpPermitLimit`, `AuthRateLimit__AccountPermitLimit` y `AuthRateLimit__WindowSeconds`. Se rechazan al arrancar cuotas fuera de 1–100000 o ventanas fuera de 1–3600 segundos. Un rechazo devuelve `429 application/problem+json`, `correlationId` y `Retry-After` en segundos. La API conserva además su límite global de 100 solicitudes/minuto por IP. Los contadores están en memoria por instancia y se reinician al reiniciar la API; con varias réplicas, aplicar también un límite compartido en el gateway del despliegue.
 
@@ -193,9 +197,15 @@ Las pruebas de integración del limitador mantienen activa la política y compru
 
 ### Respuestas de autenticación (OZK-50 y OZK-55)
 
+`POST /api/v1/auth/login` y `POST /api/v1/auth/refresh` devuelven el access token en JSON y entregan el refresh token en `Set-Cookie`. El campo JSON `refreshToken` permanece en el contrato como nullable y devuelve `null`. La cookie `refreshToken` usa `HttpOnly`, `Path=/api/v1/auth` y el vencimiento exacto del refresh token emitido, con precisión de segundos en HTTP. Usa `Secure` salvo en solicitudes HTTP de Development.
+
+La SPA debe incluir credenciales en login, refresh y logout (`credentials: "include"` con `fetch`). Puede llamar a refresh sin cuerpo. Tanto refresh como logout requieren `X-Requested-With: XMLHttpRequest` cuando se envía la cookie. Si falta la cabecera o su valor es distinto, la API devuelve `403 application/problem+json`.
+
+Los clientes existentes pueden seguir enviando `{"refreshToken":"…"}` en el cuerpo de refresh. Si se envían ambos, prevalece la cookie. Para continuar renovando, los clientes que usaban el JSON de respuesta deben obtener el sucesor desde `Set-Cookie` en cada rotación. Pueden gestionar la cookie automáticamente y enviar la cabecera anterior, o extraer su valor y enviarlo en el cuerpo de la siguiente solicitud sin cookie.
+
 Login ejecuta una verificación BCrypt incluso cuando no existe la cuenta: usa un hash ficticio precalculado con el mismo factor 12 que los hashes reales. El estado activo del usuario se comprueba después de verificar la contraseña; una cuenta inexistente, inactiva o con contraseña incorrecta recibe el mismo mensaje `Invalid credentials.`. El hash ficticio no permite iniciar sesión, aunque se conozca su contraseña.
 
-`POST /api/v1/auth/login` con credenciales inválidas y `POST /api/v1/auth/refresh` con un token desconocido, vencido, revocado o perteneciente a una cuenta inactiva responden `401 application/problem+json`, con `WWW-Authenticate: Bearer` y el ID de correlación. Los cuerpos incompletos o inválidos siguen siendo errores de validación `400`; la falta de permisos de un usuario autenticado sigue produciendo `403`. Los límites de autenticación mantienen su respuesta `429` y `Retry-After`. La detección de reutilización de un refresh ya reemplazado conserva la revocación de sesiones y auditoría de OZK-49 antes de responder `401`.
+`POST /api/v1/auth/login` con credenciales inválidas y `POST /api/v1/auth/refresh` con un token desconocido, vencido, revocado o perteneciente a una cuenta inactiva responden `401 application/problem+json`, con `WWW-Authenticate: Bearer` y el ID de correlación. El JSON inválido o la ausencia de un token tanto en la cookie como en el cuerpo devuelven `400`; la falta de permisos de un usuario autenticado sigue produciendo `403`. Los límites de autenticación mantienen su respuesta `429` y `Retry-After`. La detección de reutilización de un refresh ya reemplazado conserva la revocación de sesiones y auditoría de OZK-49 antes de responder `401`.
 
 ### Autorización por solicitud y consultas de usuarios (OZK-52, OZK-53, OZK-54)
 

@@ -18,6 +18,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Net.Http.Headers;
 using Microsoft.OpenApi;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -55,6 +56,20 @@ try
     builder.Services.AddControllers();
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddProblemDetails();
+
+    var cors = settings.Cors;
+    builder.Services.AddSingleton(cors);
+    builder.Services.AddSingleton<RefreshCookie>();
+    if (cors.AllowedOrigins.Length > 0)
+    {
+        builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+            .WithOrigins(cors.AllowedOrigins)
+            .AllowCredentials()
+            .AllowAnyMethod()
+            .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType, RequireRefreshCookieHeaderAttribute.HeaderName,
+                CorrelationIdMiddleware.HeaderName)
+            .WithExposedHeaders(CorrelationIdMiddleware.HeaderName)));
+    }
 
     // --- AuthN: JWT bearer ---
     var jwt = settings.Jwt;
@@ -171,6 +186,8 @@ try
         });
     }
 
+    app.UseRouting();
+    if (cors.AllowedOrigins.Length > 0) app.UseCors();
     app.UseRateLimiter();
     app.UseAuthentication();
     app.UseAuthorization();

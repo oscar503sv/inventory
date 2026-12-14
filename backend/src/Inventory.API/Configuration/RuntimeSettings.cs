@@ -6,7 +6,7 @@ using Npgsql;
 
 namespace Inventory.API.Configuration;
 
-public sealed record RuntimeSettings(string Postgres, JwtOptions Jwt, bool InitializeDatabase, AdminSeedSettings Admin)
+public sealed record RuntimeSettings(string Postgres, JwtOptions Jwt, bool InitializeDatabase, AdminSeedSettings Admin, CorsSettings Cors)
 {
     public static RuntimeSettings Load(IConfiguration config, IHostEnvironment environment)
     {
@@ -15,7 +15,7 @@ public sealed record RuntimeSettings(string Postgres, JwtOptions Jwt, bool Initi
         ValidateJwt(jwt);
         var initialize = config.GetValue<bool?>("Database:InitializeOnStartup")
             ?? (environment.IsDevelopment() || environment.IsEnvironment("Testing"));
-        return new RuntimeSettings(postgres, jwt, initialize, ReadAdmin(config, environment));
+        return new RuntimeSettings(postgres, jwt, initialize, ReadAdmin(config, environment), CorsSettings.Load(config));
     }
 
     private static string ValidatePostgres(string? connection)

@@ -11,7 +11,7 @@ using Shared.Contracts.Identity;
 
 namespace Inventory.Application.Features.Auth;
 
-public sealed record LoginCommand(string Email, string Password) : IRequest<AuthResultDto>;
+public sealed record LoginCommand(string Email, string Password) : IRequest<AuthSessionResult>;
 
 public sealed class LoginCommandValidator : AbstractValidator<LoginCommand>
 {
@@ -22,7 +22,7 @@ public sealed class LoginCommandValidator : AbstractValidator<LoginCommand>
     }
 }
 
-public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, AuthResultDto>
+public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, AuthSessionResult>
 {
     private readonly IApplicationDbContext _db;
     private readonly IPasswordHasher _passwordHasher;
@@ -50,7 +50,7 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, AuthResu
         _logger = logger;
     }
 
-    public async Task<AuthResultDto> Handle(LoginCommand request, CancellationToken cancellationToken)
+    public async Task<AuthSessionResult> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
         var email = request.Email.Trim().ToLowerInvariant();
         var user = await _db.Users
@@ -74,6 +74,7 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, AuthResu
         var now = _clock.UtcNow;
         var accessToken = _jwt.GenerateAccessToken(user.Id, user.Email, user.SecurityStamp, roleNames);
         var (token, tokenHash) = _refreshTokens.Generate();
+        var refreshExpiry = _refreshTokens.GetRefreshTokenExpiry(now);
 
         await _db.ExecuteSessionUpdateAsync(user.Id, async () =>
         {
@@ -81,11 +82,12 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, AuthResu
                 cancellationToken))
                 throw new UnauthorizedException("Invalid credentials.");
 
-            _db.RefreshTokens.Add(new RefreshToken(user.Id, tokenHash, now, _refreshTokens.GetRefreshTokenExpiry(now)));
+            _db.RefreshTokens.Add(new RefreshToken(user.Id, tokenHash, now, refreshExpiry));
             await _db.SaveChangesAsync(cancellationToken);
         }, cancellationToken);
 
-        return new AuthResultDto(
-            accessToken, token, _jwt.GetAccessTokenExpiry(now), user.Id, user.Email, roleNames);
+        var response = new AuthResultDto(
+            accessToken, null, _jwt.GetAccessTokenExpiry(now), user.Id, user.Email, roleNames);
+        return new AuthSessionResult(response, token, refreshExpiry);
     }
 }

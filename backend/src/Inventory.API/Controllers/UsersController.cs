@@ -1,5 +1,7 @@
-using Inventory.Application.Features.Users;
+using Inventory.API.Authentication;
+using Inventory.Application.Common.Abstractions;
 using Inventory.Application.Features.Auth;
+using Inventory.Application.Features.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Authorization;
@@ -50,9 +52,11 @@ public sealed class UsersController : ApiControllerBase
 
     [HttpDelete("{id:guid}/sessions")]
     [RequirePermission(Permissions.Users.Manage)]
-    public async Task<IActionResult> RevokeSessions(Guid id, CancellationToken ct)
+    public async Task<IActionResult> RevokeSessions(Guid id, [FromServices] ICurrentUser currentUser,
+        [FromServices] RefreshCookie refreshCookie, CancellationToken ct)
     {
         await Sender.Send(new RevokeSessionsCommand(id), ct);
+        if (currentUser.UserId == id) refreshCookie.Clear(HttpContext);
         return NoContent();
     }
 
