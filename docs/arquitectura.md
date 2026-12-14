@@ -8,7 +8,7 @@ Monolito modular con Clean Architecture. Dirección de dependencias:
 
 `Domain` ← `Application` ← `Persistence` / `Infrastructure` ← `API`.
 
-Solución: `InventoryErp.slnx`. Backend: C# y .NET 10.
+Solución: `backend/InventoryErp.slnx` (el código del backend vive en `backend/`; el frontend irá en `frontend/`). Backend: C# y .NET 10.
 
 | Proyecto | Responsabilidad |
 |---|---|
