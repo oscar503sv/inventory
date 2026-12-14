@@ -31,8 +31,8 @@ public sealed class SessionLifetimeTests(PostgresApiFixture fixture) : IClassFix
         using var client = factory.CreateClient();
         using var login = await client.PostAsJsonAsync("/api/v1/auth/login", new
         {
-            email = DatabaseSeeder.DefaultAdminEmail,
-            password = DatabaseSeeder.DefaultAdminPassword
+            email = TestAdmin.Email,
+            password = TestAdmin.Password
         });
         login.EnsureSuccessStatusCode();
         var auth = (await login.Content.ReadFromJsonAsync<AuthResultDto>())!;

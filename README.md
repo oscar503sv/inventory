@@ -10,7 +10,7 @@ Sistema de inventario para múltiples bodegas. Backend modular con destino .NET 
 
 ## Estado del proyecto
 
-Backend de la fase 1 completo y endurecido; el frontend (punto 5) y la fase 2 (punto 6) siguen sin iniciar. Validación local del 2026-12-13 con `bash scripts/validate.sh`: compilación Release con 0 advertencias y 0 errores, **377 pruebas aprobadas, 0 fallidas, 0 omitidas** (Domain 30, Authorization 7, Application 67, API/PostgreSQL 273). La ejecución en GitHub Actions no se ha comprobado desde aquí.
+Backend de la fase 1 completo y endurecido; el frontend (punto 5) y la fase 2 (punto 6) siguen sin iniciar. Validación local del 2026-12-14 con `bash scripts/validate.sh`: compilación Release con 0 advertencias y 0 errores, **391 pruebas aprobadas, 0 fallidas, 0 omitidas** (Domain 33, Authorization 7, Application 67, API/PostgreSQL 284). La ejecución en GitHub Actions no se ha comprobado desde aquí.
 
 ### Seguimiento de las auditorías del 2026-11-14
 
@@ -19,9 +19,9 @@ Revisión del 2026-12-13 contrastando cada hallazgo de [identidad](audit/AUDIT-i
 | Auditoría | Corregidos | Abiertos |
 |---|---|---|
 | Inventario | M1–M5, B1–B7 | INFO: permisos de aprobación sin uso, criterio distinto entre kardex y listado de movimientos para transferencias, `CreatedBy` como GUID |
-| Identidad | A1, M1–M8, B1–B4 | **B5** Testing siembra el administrador conocido; **B6** `GET /users/{id}/access` expone `UpdateUserAccessCommand` y `POST /users` responde 200; **B7** eventos de permisos sin cambio efectivo y revocación de sesiones fuera del dominio; **B8** fallos de bcrypt sin registrar y email en el mensaje de conflicto |
+| Identidad | A1, M1–M8, B1–B8 (con salvedades) | Salvedades: B5 sin fallo de arranque fuera de Development si existe el administrador por defecto; B6 sin `Location` en el 201 y `ProfileRequest`/`AccessRequest` aún en el controlador; B7 con la revocación de sesiones al desactivar todavía en el handler y no en el dominio |
 
-Pendientes de identidad (INFO): permiso `permissions.manage` sin uso, falta `FallbackPolicy` de autenticación, algoritmo de firma JWT sin fijar, issuer/audience iguales en todos los entornos, sin HSTS ni cabeceras de seguridad, y sin cambio de contraseña. Ninguno bloquea el frontend; B5–B8 conviene planificarlos como PRs independientes.
+Pendientes de identidad (INFO): permiso `permissions.manage` sin uso, falta `FallbackPolicy` de autenticación, algoritmo de firma JWT sin fijar, issuer/audience iguales en todos los entornos, sin HSTS ni cabeceras de seguridad, y sin cambio de contraseña. Ninguno bloquea el frontend.
 
 ## Ejecución local con PostgreSQL
 
