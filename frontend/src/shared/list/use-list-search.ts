@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { readPaging } from './paging';
@@ -9,15 +10,23 @@ export function useListSearch(filterKeys: readonly string[]) {
   const navigate = useNavigate();
   const paging = readPaging(search);
 
-  function update(values: Record<string, string | undefined>, replace = false) {
-    const next = new URLSearchParams(search);
-    for (const [key, value] of Object.entries(values)) {
-      if (value) next.set(key, value);
-      else next.delete(key);
-    }
-    if (next.toString() !== search.toString())
-      void navigate({ search: next.toString(), hash }, { replace, preventScrollReset: true });
-  }
+  const update = useCallback(
+    (values: Record<string, string | undefined>, replace = false) => {
+      const next = new URLSearchParams(search);
+      for (const [key, value] of Object.entries(values)) {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      }
+      if (next.toString() !== search.toString())
+        void navigate({ search: next.toString(), hash }, { replace, preventScrollReset: true });
+    },
+    [search, hash, navigate],
+  );
+
+  const replace = useCallback(
+    (values: Record<string, string | undefined>) => update(values, true),
+    [update],
+  );
 
   return {
     search,
@@ -32,6 +41,6 @@ export function useListSearch(filterKeys: readonly string[]) {
         page: undefined,
         pageSize: undefined,
       }),
-    replace: (values: Record<string, string | undefined>) => update(values, true),
+    replace,
   };
 }

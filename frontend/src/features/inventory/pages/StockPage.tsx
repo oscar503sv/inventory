@@ -31,6 +31,7 @@ export default function StockPage() {
       replace({ warehouseId: defaultWarehouse });
   }, [defaultWarehouse, hasWarehouseParam, replace, scope.error, scope.isLoading]);
 
+  const hasWarehouseFilter = Boolean(warehouseId && warehouseId !== scope.warehouseId);
   const request = { ...paging, warehouseId, productId };
   const query = useQuery({
     queryKey: ['inventory', 'stock', request],
@@ -113,7 +114,7 @@ export default function StockPage() {
         {title}
       </h1>
       <FilterBar
-        appliedCount={Number(Boolean(warehouseId)) + Number(Boolean(productId))}
+        appliedCount={Number(hasWarehouseFilter) + Number(Boolean(productId))}
         onReset={() => reset({ warehouseId: defaultWarehouse })}
       >
         <WarehouseFilter

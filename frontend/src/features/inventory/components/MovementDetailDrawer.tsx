@@ -123,7 +123,7 @@ function MovementDetailBody({ movement }: { movement: MovementDetail }) {
       size: 110,
       header: t('inventory.fields.unitCost'),
       meta: { isNumeric: true },
-      cell: ({ row }) => format.quantity(row.original.unitCost),
+      cell: ({ row }) => format.formatCurrency(row.original.unitCost),
     },
   ];
 

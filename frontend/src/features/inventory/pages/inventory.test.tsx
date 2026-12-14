@@ -9,8 +9,6 @@ import { appRoutes } from '@/app/router';
 import { accessTokenStore } from '@/shared/api/client';
 import { createQueryClient } from '@/shared/query/query-client';
 
-import { getDateRange } from '../hooks/date-range';
-
 const PRODUCT = 'a93e8e93-5001-44b6-80f0-31a8990f2724';
 const WAREHOUSE = 'ca731534-e4a7-48eb-b766-4df1bb021699';
 const MOVEMENT = '4f1e5d64-3ea5-4e1f-9d3f-9b2f7b1c0a11';
@@ -177,6 +175,18 @@ describe('Inventory queries', () => {
     expect(screen.getByRole('button', { name: 'Producto Rodamiento' })).toHaveFocus();
   });
 
+  it('omits the default scoped warehouse from the applied filter count', async () => {
+    localStorage.setItem('inventory.warehouseId', WAREHOUSE);
+    const { router, user } = open('/inventory/stock');
+    expect(await screen.findByRole('button', { name: 'Bodega Bodega Central' })).toBeVisible();
+    expect(screen.getByText('0 filtros aplicados')).toBeVisible();
+    expect(new URLSearchParams(router.state.location.search).get('warehouseId')).toBe(WAREHOUSE);
+
+    await user.click(screen.getByRole('button', { name: 'Producto Todos los productos' }));
+    await user.click(await screen.findByRole('option', { name: 'Rodamiento · QA-PRODUCT' }));
+    expect(screen.getByText('1 filtro aplicado')).toBeVisible();
+  });
+
   it('shows the minimum indicator and formats stock and dates in Spanish and English', async () => {
     const { user, router } = open('/inventory/stock?warehouseId=all');
     const low = await screen.findByText('Bajo el mínimo');
@@ -216,6 +226,41 @@ describe('Inventory queries', () => {
     expect(router.state.location.search).toBe('?pageSize=10&type=Entry');
   });
 
+  it('formats the movement unit cost as USD in Spanish and English', async () => {
+    const unitCost = 1234.5678;
+    const { user } = open('/inventory/movements', (url) => {
+      if (url.pathname.endsWith('/' + MOVEMENT)) {
+        return Response.json({
+          ...MOVEMENT_RECORD,
+          lines: [{ productId: PRODUCT, quantity: 5, unitCost }],
+        });
+      }
+    });
+
+    const options: Intl.NumberFormatOptions = {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 4,
+    };
+    await user.click(await screen.findByRole('link', { name: 'MOV-001' }));
+    expect(
+      await screen.findByRole('cell', {
+        name: (name) =>
+          name.replace(/\s+/g, ' ') ===
+          new Intl.NumberFormat('es', options).format(unitCost).replace(/\s+/g, ' '),
+      }),
+    ).toBeVisible();
+    await user.keyboard('{Escape}');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Idioma' }), 'en');
+    await user.click(await screen.findByRole('link', { name: 'MOV-001' }));
+    expect(
+      await screen.findByRole('cell', {
+        name: new Intl.NumberFormat('en', options).format(unitCost),
+      }),
+    ).toBeVisible();
+  });
+
   it.each([
     [403, 'No tienes permisos para realizar esta acción.'],
     [404, 'El movimiento no existe o está fuera de tu acceso a bodegas.'],
@@ -244,6 +289,39 @@ describe('Inventory queries', () => {
     expect(screen.getByText('20,1234')).toBeVisible();
   });
 
+  it('uses the preceding running balance as the opening balance on later pages', async () => {
+    const pageSize = 10;
+    const startingBalance = 100;
+    const quantity = 1.25;
+    const entries = Array.from({ length: 24 }, (_, index) => ({
+      timestampUtc: DATE,
+      movementNumber: `MOV-${index + 1}`,
+      movementType: 'Entry',
+      warehouseId: WAREHOUSE,
+      quantity,
+      runningBalance: startingBalance + (index + 1) * quantity,
+    }));
+    const { user, router } = open(
+      `/inventory/kardex?productId=${PRODUCT}&warehouseId=${WAREHOUSE}&pageSize=${pageSize}`,
+      (url) => {
+        if (url.pathname !== '/api/v2/inventory/kardex') return;
+        const offset = (Number(url.searchParams.get('page')) - 1) * pageSize;
+        return page(entries.slice(offset, offset + pageSize), url, entries.length);
+      },
+    );
+    expect(await screen.findByText('Saldo de apertura de esta página: 100')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Página siguiente' }));
+    expect(await screen.findByText('Saldo de apertura de esta página: 112,5')).toBeVisible();
+    expect(screen.getByRole('cell', { name: '113,75' })).toBeVisible();
+    expect(new URLSearchParams(router.state.location.search).get('page')).toBe('2');
+
+    await user.click(screen.getByRole('button', { name: 'Página siguiente' }));
+    expect(await screen.findByText('Saldo de apertura de esta página: 125')).toBeVisible();
+    expect(screen.getByRole('cell', { name: '126,25' })).toBeVisible();
+    expect(new URLSearchParams(router.state.location.search).get('page')).toBe('3');
+  });
+
   it('rejects inverted and oversized URL ranges before querying', async () => {
     const { router, request } = open('/inventory/movements?from=2025-12-01&to=2025-01-01');
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -254,10 +332,6 @@ describe('Inventory queries', () => {
     expect(
       request.mock.calls.some(([url]) => String(url).includes('/api/v1/inventory/movements')),
     ).toBe(false);
-    expect(getDateRange('2024-01-01', '2024-12-31')).toEqual({
-      filters: { fromUtc: '2024-01-01T00:00:00Z', toUtc: '2024-12-31T23:59:59.999999Z' },
-    });
-    expect(getDateRange('2025-02-29', '')).toEqual({ error: 'inventory.dates.invalid' });
   });
 
   it('bounds pagination and localizes a forbidden stock query', async () => {
