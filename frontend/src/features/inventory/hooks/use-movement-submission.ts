@@ -7,6 +7,13 @@ import { ApiError } from '@/shared/api/api-error';
 import { createMovement, movementPayload } from '../api/movement-write';
 import type { MovementType } from '../api/inventory';
 import {
+  clearMovementAttempt,
+  movementFingerprint,
+  readMovementAttempt,
+  saveMovementAttempt,
+} from '../types/movement-attempt-storage';
+import type { StoredMovementAttempt } from '../types/movement-attempt-storage';
+import {
   classifyMovementFailure,
   movementErrorField,
   problemProductId,
@@ -14,9 +21,9 @@ import {
 import type { MovementFailure } from '../types/movement-failure';
 import type { MovementFormValues } from '../types/movement-form';
 
-interface Attempt {
-  key: string;
-  rejectedPayload?: string;
+interface Attempt extends StoredMovementAttempt {
+  isRejected?: boolean;
+  mayHaveCommitted?: boolean;
   unresolvedValues?: MovementFormValues;
 }
 
@@ -29,6 +36,7 @@ interface Feedback {
 
 export function useMovementSubmission(
   kind: MovementType,
+  userId: string,
   form: UseFormReturn<MovementFormValues>,
   resetValues: () => MovementFormValues,
   findShortages: (values: MovementFormValues) => Promise<number[]>,
@@ -51,18 +59,19 @@ export function useMovementSubmission(
     return () => window.clearTimeout(timer);
   }, [blockedUntil]);
 
-  async function showFailure(
-    error: unknown,
-    current: Attempt,
-    values: MovementFormValues,
-    fingerprint: string,
-  ) {
+  async function showFailure(error: unknown, current: Attempt, values: MovementFormValues) {
     const failure = classifyMovementFailure(error);
     const apiError = error instanceof ApiError ? error : undefined;
-    if (failure === 'keyConflict') current.rejectedPayload = fingerprint;
-    if (failure === 'uncertain' || failure === 'concurrency') current.unresolvedValues = values;
-    else if (failure !== 'rateLimit' && failure !== 'forbidden')
-      current.unresolvedValues = undefined;
+    const isUncertain = failure === 'uncertain' || failure === 'concurrency';
+    if (failure === 'keyConflict') current.isRejected = true;
+    if (isUncertain) current.mayHaveCommitted = true;
+    // A rejection can precede the idempotency check, so it cannot resolve a previous uncertain write.
+    if (current.isRejected || !current.mayHaveCommitted) clearMovementAttempt(userId, current);
+    current.unresolvedValues =
+      isUncertain ||
+      (current.mayHaveCommitted && ['rateLimit', 'forbidden', 'sessionExpired'].includes(failure))
+        ? values
+        : undefined;
     setIsUnresolved(Boolean(current.unresolvedValues));
 
     if (failure === 'concurrency') {
@@ -115,24 +124,42 @@ export function useMovementSubmission(
     if (pending.current || blockedUntil > Date.now()) return;
     const outgoing = attempt.current?.unresolvedValues ?? values;
     const payload = movementPayload(kind, outgoing);
-    const fingerprint = JSON.stringify(payload);
-    if (attempt.current?.rejectedPayload === fingerprint) {
-      setFeedback({ kind: 'keyConflict', showAlert: true });
-      return;
-    }
-
-    // Keep the UUID and exact payload while an outcome is uncertain: the first write may have committed.
-    // Once the server proves a key belongs to different content, only an edited payload gets a new UUID.
-    if (!attempt.current || attempt.current.rejectedPayload)
-      attempt.current = { key: crypto.randomUUID() };
-    const current = attempt.current;
     pending.current = true;
     setIsPending(true);
     setSuccess(null);
     setFeedback(null);
     form.clearErrors();
+
     try {
-      const result = await createMovement(kind, payload, current.key);
+      const fingerprint = await movementFingerprint(payload);
+      const previous = attempt.current?.fingerprint === fingerprint ? attempt.current : undefined;
+      if (previous?.isRejected) {
+        setFeedback({ kind: 'keyConflict', showAlert: true });
+        return;
+      }
+
+      // Reserve the UUID before sending so a route change or a lost response can replay the same write.
+      const stored = readMovementAttempt(userId, kind, fingerprint);
+      const record = stored ?? {
+        movementType: kind,
+        key: previous?.key ?? crypto.randomUUID(),
+        fingerprint,
+      };
+      const current: Attempt = {
+        ...record,
+        mayHaveCommitted: Boolean(stored || previous?.mayHaveCommitted),
+      };
+      attempt.current = current;
+      saveMovementAttempt(userId, record);
+      let result;
+      try {
+        result = await createMovement(kind, payload, current.key);
+      } catch (error) {
+        await showFailure(error, current, outgoing);
+        return;
+      }
+
+      clearMovementAttempt(userId, current);
       attempt.current = null;
       setIsUnresolved(false);
       form.reset(resetValues());
@@ -142,8 +169,6 @@ export function useMovementSubmission(
           client.invalidateQueries({ queryKey: ['inventory', scope] }),
         ),
       );
-    } catch (error) {
-      await showFailure(error, current, outgoing, fingerprint);
     } finally {
       pending.current = false;
       setIsPending(false);
@@ -155,6 +180,15 @@ export function useMovementSubmission(
     retry: () => {
       const values = attempt.current?.unresolvedValues;
       if (values) void submit(values);
+    },
+    discard: () => {
+      if (pending.current || !attempt.current?.unresolvedValues) return;
+      clearMovementAttempt(userId, attempt.current);
+      attempt.current = null;
+      setIsUnresolved(false);
+      setBlockedUntil(0);
+      setFeedback(null);
+      form.reset(resetValues());
     },
     feedback,
     clearFeedback: () => setFeedback(null),

@@ -11,10 +11,12 @@ export function MovementWarehouseField({
   name,
   label,
   canRead,
+  onChange,
 }: {
   name: 'warehouseId' | 'destinationWarehouseId';
   label: string;
   canRead: boolean;
+  onChange: (next: string) => void;
 }) {
   const { t } = useTranslation();
   const {
@@ -25,6 +27,7 @@ export function MovementWarehouseField({
   const error = errors[name];
   const message = error?.type === 'invalid_format' ? 'warehouse' : error?.message;
   const fieldProps = fieldAccessibility(name, message);
+  const input = canRead ? undefined : register(name);
   const inputLabel = t('inventory.write.warehouseId', { label });
   return (
     <MovementField id={name} label={canRead ? undefined : inputLabel} error={message}>
@@ -42,14 +45,21 @@ export function MovementWarehouseField({
               controlRef={field.ref}
               isInvalid={fieldProps['aria-invalid']}
               describedBy={fieldProps['aria-describedby']}
-              onChange={(id) => field.onChange(id ?? '')}
+              onChange={(id) => {
+                onChange(id ?? '');
+                field.onChange(id ?? '');
+              }}
             />
           )}
         />
       ) : (
         <input
           onKeyDown={preventImplicitSubmit}
-          {...register(name)}
+          {...input}
+          onChange={(event) => {
+            onChange(event.currentTarget.value);
+            void input?.onChange(event);
+          }}
           {...fieldProps}
           className={FILTER_INPUT_CLASS}
           required

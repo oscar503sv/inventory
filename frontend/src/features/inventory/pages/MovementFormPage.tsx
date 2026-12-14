@@ -55,18 +55,22 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
   const {
     submit,
     retry,
+    discard,
     feedback,
     clearFeedback,
     success,
     isPending,
     isUnresolved,
     isRateLimited,
-  } = useMovementSubmission(kind, form, defaults, stock.findShortages);
+  } = useMovementSubmission(kind, user?.id ?? '', form, defaults, stock.findShortages);
   const [confirmation, setConfirmation] = useState<MovementFormValues | null>(null);
+  const [isDiscardOpen, setIsDiscardOpen] = useState(false);
+  const [hasWarehouseChanged, setHasWarehouseChanged] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const alertRef = useRef<HTMLParagraphElement>(null);
   const successRef = useRef<HTMLParagraphElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
+  const discardRef = useRef<HTMLButtonElement>(null);
   const isAdjustment = kind === 'Adjustment';
   const noteError = form.formState.errors.notes?.message;
 
@@ -78,10 +82,24 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
       formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [feedback, isPending, success]);
 
+  function handleWarehouseChange(name: 'warehouseId' | 'destinationWarehouseId', next: string) {
+    if (
+      form.getValues(name) !== next &&
+      form
+        .getValues('lines')
+        .some(({ productId, quantity, unitCost }) => productId || quantity || unitCost)
+    ) {
+      setHasWarehouseChanged(true);
+    }
+  }
+
   const handleSubmit = form.handleSubmit((values) => {
     if (isPending || isRateLimited || confirmation) return;
     if (isAdjustment) setConfirmation(values);
-    else return submit(values);
+    else {
+      setHasWarehouseChanged(false);
+      return submit(values);
+    }
   }, clearFeedback);
 
   return (
@@ -146,13 +164,16 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
             >
               {feedback.kind === 'rateLimit' && isRateLimited && feedback.retryAfter
                 ? t('inventory.write.retryAfter', { seconds: quantity(feedback.retryAfter) })
-                : t(`inventory.write.errors.${feedback.kind}`)}
+                : feedback.kind === 'sessionExpired'
+                  ? t('auth.sessionExpired')
+                  : t(`inventory.write.errors.${feedback.kind}`)}
             </p>
           )}
           <fieldset className="min-w-0 space-y-4" disabled={isPending || isUnresolved}>
             <div className="grid gap-3 sm:grid-cols-2">
               <MovementWarehouseField
                 name="warehouseId"
+                onChange={(id) => handleWarehouseChange('warehouseId', id)}
                 canRead={canRead}
                 label={t(
                   kind === 'Transfer'
@@ -163,11 +184,17 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
               {kind === 'Transfer' && (
                 <MovementWarehouseField
                   name="destinationWarehouseId"
+                  onChange={(id) => handleWarehouseChange('destinationWarehouseId', id)}
                   canRead={canRead}
                   label={t('inventory.write.destinationWarehouse')}
                 />
               )}
             </div>
+            {hasWarehouseChanged && (
+              <p role="status" className="rounded-md border border-border bg-surface p-3 text-sm">
+                {t('inventory.write.warehouseChanged')}
+              </p>
+            )}
             <MovementLines kind={kind} available={stock.available} />
             <MovementField
               id="movement-notes"
@@ -184,29 +211,64 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
               />
             </MovementField>
           </fieldset>
-          <Button ref={submitRef} type="submit" disabled={isPending || isRateLimited}>
-            {t(
-              isPending
-                ? 'inventory.write.saving'
-                : isUnresolved
-                  ? 'inventory.write.retry'
-                  : 'inventory.write.submit',
+          <div className="flex flex-wrap gap-2">
+            <Button ref={submitRef} type="submit" disabled={isPending || isRateLimited}>
+              {t(
+                isPending
+                  ? 'inventory.write.saving'
+                  : isUnresolved
+                    ? 'inventory.write.retry'
+                    : 'inventory.write.submit',
+              )}
+            </Button>
+            {isUnresolved && (
+              <Button
+                ref={discardRef}
+                type="button"
+                variant="outline"
+                disabled={isPending}
+                onClick={() => setIsDiscardOpen(true)}
+              >
+                {t('inventory.write.discard')}
+              </Button>
             )}
-          </Button>
+          </div>
         </form>
       </FormProvider>
       {isAdjustment && (
         <MovementConfirmation
           isOpen={confirmation !== null}
-          onCancel={() => {
-            setConfirmation(null);
-            requestAnimationFrame(() => submitRef.current?.focus());
+          title={t('inventory.write.confirmTitle')}
+          description={t('inventory.write.adjustmentHelp')}
+          confirmLabel={t('inventory.write.confirm')}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            submitRef.current?.focus();
           }}
+          onCancel={() => setConfirmation(null)}
           onConfirm={() => {
-            if (confirmation) void submit(confirmation);
+            if (!confirmation) return;
+            setHasWarehouseChanged(false);
+            void submit(confirmation);
           }}
         />
       )}
+      <MovementConfirmation
+        isOpen={isDiscardOpen}
+        title={t('inventory.write.discard')}
+        description={t('inventory.write.discardWarning')}
+        confirmLabel={t('inventory.write.confirmDiscard')}
+        onCancel={() => setIsDiscardOpen(false)}
+        onConfirm={() => {
+          discard();
+          setHasWarehouseChanged(false);
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (discardRef.current) discardRef.current.focus();
+          else form.setFocus('warehouseId');
+        }}
+      />
     </section>
   );
 }

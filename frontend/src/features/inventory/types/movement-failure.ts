@@ -24,7 +24,8 @@ export function classifyMovementFailure(error: unknown) {
   )
     return 'insufficient';
   if (status === 400 || status === 422) return 'validation';
-  if (status === 403 || status === 401) return 'forbidden';
+  if (status === 401) return 'sessionExpired';
+  if (status === 403) return 'forbidden';
   if (status === 404)
     return /^Product\b/i.test(detail ?? '')
       ? 'productMissing'
