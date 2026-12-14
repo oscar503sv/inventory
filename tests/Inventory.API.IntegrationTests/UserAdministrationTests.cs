@@ -64,6 +64,38 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
     }
 
     [Fact]
+    public async Task Concurrent_admin_revocation_invalidates_any_refresh_successor()
+    {
+        var (admin, _) = await Login();
+        using var adminLifetime = admin;
+        var user = await Create(admin);
+        var (client, auth) = await Login(user.Email);
+        using var clientLifetime = client;
+
+        fixture.RotationGate.Arm();
+        var responses = await Task.WhenAll(
+            client.PostAsJsonAsync("/api/v1/auth/refresh", new { auth.RefreshToken }),
+            admin.DeleteAsync($"/api/v1/users/{user.Id}/sessions"));
+        using var refresh = responses[0];
+        using var revocation = responses[1];
+        Assert.Equal(HttpStatusCode.NoContent, revocation.StatusCode);
+        if (refresh.IsSuccessStatusCode)
+        {
+            var successor = (await refresh.Content.ReadFromJsonAsync<AuthResultDto>())!;
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", successor.AccessToken);
+            using var retry = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { successor.RefreshToken });
+            Assert.Equal(HttpStatusCode.Unauthorized, retry.StatusCode);
+        }
+        else
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
+        }
+
+        using var me = await client.GetAsync("/api/v1/users/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, me.StatusCode);
+    }
+
+    [Fact]
     public async Task Reuse_revokes_all_user_sessions_and_records_security_event()
     {
         var (admin, adminAuth) = await Login();
@@ -76,6 +108,8 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
         using var rotation = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { original.RefreshToken });
         rotation.EnsureSuccessStatusCode();
         var successor = (await rotation.Content.ReadFromJsonAsync<AuthResultDto>())!;
+        other.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", successor.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, (await other.GetAsync("/api/v1/users/me")).StatusCode);
         var correlation = Guid.NewGuid().ToString();
         client.DefaultRequestHeaders.Add("X-Correlation-Id", correlation);
         using var replay = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { original.RefreshToken });
@@ -84,6 +118,8 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
         using var otherAttempt = await other.PostAsJsonAsync("/api/v1/auth/refresh", new { otherAuth.RefreshToken });
         Assert.Equal(HttpStatusCode.Unauthorized, successorAttempt.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, otherAttempt.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/users/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await other.GetAsync("/api/v1/users/me")).StatusCode);
         using var unaffected = await admin.PostAsJsonAsync("/api/v1/auth/refresh", new { adminAuth.RefreshToken });
         Assert.Equal(HttpStatusCode.OK, unaffected.StatusCode);
 
@@ -181,7 +217,7 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
     }
 
     [Fact]
-    public async Task Rotation_logout_and_admin_revocation_prevent_refresh_but_keep_access_until_expiry()
+    public async Task Logout_and_admin_revocation_reject_access_and_refresh_tokens()
     {
         var (admin, _) = await Login();
         using var adminLifetime = admin;
@@ -191,18 +227,32 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
         var rotatedResponse = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { auth.RefreshToken });
         rotatedResponse.EnsureSuccessStatusCode();
         var rotated = (await rotatedResponse.Content.ReadFromJsonAsync<AuthResultDto>())!;
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/v1/auth/refresh", new { auth.RefreshToken })).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", rotated.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/users/me")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync("/api/v1/auth/logout", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/v1/auth/refresh", new { rotated.RefreshToken })).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/users/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/users/me")).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/users/me")).StatusCode);
         var (other, session) = await Login(user.Email);
         using var otherLifetime = other;
+        Assert.Equal(HttpStatusCode.OK, (await other.GetAsync("/api/v1/users/me")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/v1/users/{user.Id}/sessions")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await other.GetAsync("/api/v1/users/me")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await other.PostAsJsonAsync("/api/v1/auth/refresh", new { session.RefreshToken })).StatusCode);
+
+        using var scope = fixture.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var audit = await db.AuditLogs.AsNoTracking()
+            .Where(a => a.Entity == "User" && a.Action == "Updated" && a.UserId == user.Id)
+            .ToListAsync();
+        var logoutAudit = Assert.Single(audit);
+        Assert.DoesNotContain("SecurityStamp", logoutAudit.OldValues!);
+        Assert.DoesNotContain("SecurityStamp", logoutAudit.NewValues!);
     }
 
     [Fact]
-    public async Task Deactivation_blocks_access_and_login_and_activation_does_not_restore_refresh()
+    public async Task Reactivation_does_not_restore_revoked_access_or_refresh()
     {
         var (admin, _) = await Login();
         using var adminLifetime = admin;
@@ -215,7 +265,10 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/v1/auth/login", new { user.Email, password = Password })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync(path, new { user.Email, user.UserName, fullName = "Edited", isActive = true })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/v1/auth/refresh", new { auth.RefreshToken })).StatusCode);
-        Assert.Equal("Edited", (await client.GetFromJsonAsync<CurrentUserDto>("/api/v1/users/me"))!.FullName);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/users/me")).StatusCode);
+        var (newSession, _) = await Login(user.Email);
+        using var newSessionLifetime = newSession;
+        Assert.Equal("Edited", (await newSession.GetFromJsonAsync<CurrentUserDto>("/api/v1/users/me"))!.FullName);
     }
 
     [Fact]

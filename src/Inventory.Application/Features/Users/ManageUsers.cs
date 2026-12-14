@@ -46,13 +46,20 @@ public sealed class UpdateUserHandler(IApplicationDbContext db, IDateTimeProvide
             if (await db.Users.AnyAsync(u => u.Id != user.Id && u.Email == email, ct))
                 throw new ConflictException("Email is already in use.");
             user.UpdateProfile(email, request.UserName, request.FullName);
-            if (request.IsActive) user.Activate();
+            if (request.IsActive)
+            {
+                user.Activate();
+                await db.SaveChangesAsync(ct);
+            }
             else
             {
-                user.Deactivate();
-                await SessionRevocation.RevokeAsync(db, user.Id, clock.UtcNow, ct);
+                await db.ExecuteSessionUpdateAsync(user.Id, async () =>
+                {
+                    user.Deactivate();
+                    await SessionRevocation.RevokeAsync(db, user, clock.UtcNow, ct);
+                    await db.SaveChangesAsync(ct);
+                }, ct);
             }
-            await db.SaveChangesAsync(ct);
         }, ct);
     }
 }

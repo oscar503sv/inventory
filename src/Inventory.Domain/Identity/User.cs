@@ -17,6 +17,7 @@ public sealed class User : AggregateRoot
     public string UserName { get; private set; } = null!;
     public string FullName { get; private set; } = null!;
     public string PasswordHash { get; private set; } = null!;
+    public Guid SecurityStamp { get; private set; }
     public bool IsActive { get; private set; }
 
     /// <summary>When true, the user is authorized on every warehouse and <see cref="Scopes"/> is empty.</summary>
@@ -49,6 +50,7 @@ public sealed class User : AggregateRoot
             FullName = fullName?.Trim() ?? string.Empty,
             PasswordHash = passwordHash,
             IsActive = true,
+            SecurityStamp = Guid.NewGuid(),
             HasAllWarehousesAccess = hasAllWarehousesAccess
         };
 
@@ -139,6 +141,8 @@ public sealed class User : AggregateRoot
 
         PasswordHash = newPasswordHash;
     }
+
+    public void RotateSecurityStamp() => SecurityStamp = Guid.NewGuid();
 
     public void Deactivate() => IsActive = false;
     public void Activate() => IsActive = true;

@@ -19,9 +19,9 @@ Revisión del 2026-12-13 contrastando cada hallazgo de [identidad](audit/AUDIT-i
 | Auditoría | Corregidos | Abiertos |
 |---|---|---|
 | Inventario | M1–M5, B1–B7 | INFO: permisos de aprobación sin uso, criterio distinto entre kardex y listado de movimientos para transferencias, `CreatedBy` como GUID |
-| Identidad | A1, M1–M8, B1, B2 | **B3** el JWT sigue válido tras logout (política documentada, sin `SecurityStamp`); **B4** sin límite absoluto de sesión en la rotación de refresh tokens; **B5** Testing siembra el administrador conocido; **B6** `GET /users/{id}/access` expone `UpdateUserAccessCommand` y `POST /users` responde 200; **B7** eventos de permisos sin cambio efectivo y revocación de sesiones fuera del dominio; **B8** fallos de bcrypt sin registrar y email en el mensaje de conflicto |
+| Identidad | A1, M1–M8, B1–B4 | **B5** Testing siembra el administrador conocido; **B6** `GET /users/{id}/access` expone `UpdateUserAccessCommand` y `POST /users` responde 200; **B7** eventos de permisos sin cambio efectivo y revocación de sesiones fuera del dominio; **B8** fallos de bcrypt sin registrar y email en el mensaje de conflicto |
 
-Pendientes de identidad (INFO): permiso `permissions.manage` sin uso, falta `FallbackPolicy` de autenticación, algoritmo de firma JWT sin fijar, issuer/audience iguales en todos los entornos, sin HSTS ni cabeceras de seguridad, y sin cambio de contraseña. Ninguno bloquea el frontend; B3–B8 conviene planificarlos como PRs independientes.
+Pendientes de identidad (INFO): permiso `permissions.manage` sin uso, falta `FallbackPolicy` de autenticación, algoritmo de firma JWT sin fijar, issuer/audience iguales en todos los entornos, sin HSTS ni cabeceras de seguridad, y sin cambio de contraseña. Ninguno bloquea el frontend; B5–B8 conviene planificarlos como PRs independientes.
 
 ## Ejecución local con PostgreSQL
 
@@ -121,7 +121,9 @@ Ejemplo del cuerpo de actualización de accesos:
 
 Validación integrada de OZK-46 y OZK-47 en el checkout principal, el 2026-11-14: **161/161 pruebas aprobadas**, 0 fallidas y 0 omitidas (API/PostgreSQL 119, Application 7, Authorization 7, Domain 28); compilación Release con 0 advertencias y 0 errores, formato .NET y `git diff --check` correctos. Los TRX están en `TestResults/` con marcas de tiempo `2026-11-14_21_04_26` y `2026-11-14_21_04_27`. La validación previa de OZK-47 con 151 pruebas fue independiente y sus TRX pertenecen a su worktree.
 
-**Política de sesiones:** logout y revocación administrativa invalidan la renovación, pero los JWT emitidos continúan hasta su expiración (15 minutos por defecto, más la tolerancia de reloj de 30 segundos). Los permisos y alcances se consultan en PostgreSQL en cada solicitud; no dependen de los roles antiguos del JWT. Cada JWT comprueba además que el usuario siga activo: al desactivarlo devuelve `401`. Login y refresh con credenciales o tokens inválidos, o de una cuenta inactiva, también devuelven `401` (OZK-50 y OZK-55). Reactivar exige un nuevo login para obtener refresh tokens; un JWT previo aún vigente vuelve a ser aceptado al reactivar. No se añade una blacklist ni nuevas dependencias o migraciones.
+**Política de sesiones**. Logout, revocación administrativa, desactivación y detección de reutilización invalidan todos los JWT y refresh tokens del usuario. La API comprueba el sello de sesión y que el usuario siga activo en una sola consulta a PostgreSQL. Reactivar exige un nuevo login. Los permisos y alcances se consultan en PostgreSQL en cada solicitud. Al desplegar, los JWT anteriores sin sello devuelven `401`. Un refresh vigente de antes de la migración puede emitir un JWT con sello y conserva su propia fecha de creación como inicio de sesión.
+
+Cada rotación conserva la fecha de inicio. Al alcanzar `Jwt__SessionMaxDays` (60 días por defecto, de 1 a 90), la renovación devuelve el mismo `401` que un refresh inválido. Los JWT ya emitidos conservan su vencimiento habitual (15 minutos por defecto y 30 segundos de tolerancia), sujeto a revocación.
 
 ## Consultas operativas
 
@@ -155,7 +157,7 @@ Los errores de las consultas, los rechazos de autorización y readiness usan `ap
 | Testing | Sí | Sin administrador por defecto; la suite pasa credenciales explícitas por ambiente y genera su propia clave JWT | No |
 | Staging / Production | No | Solo si se proporcionan credenciales privadas explícitas al inicializar | No |
 
-`appsettings.json` conserva configuración común sin contraseñas ni clave JWT; los archivos de ambiente definen los comportamientos de inicialización. Las variables de entorno tienen precedencia. Se validan al arrancar conexión PostgreSQL, emisor y audiencia JWT, clave de firma de al menos 32 bytes, duración del acceso (1–60 minutos), refresh (1–30 días) y la pareja opcional de credenciales iniciales. `Database__InitializeOnStartup` permite configurar explícitamente la inicialización; `--migrate-only` la ejecuta de forma deliberada y termina sin abrir HTTP.
+`appsettings.json` conserva configuración común sin contraseñas ni clave JWT; los archivos de ambiente definen los comportamientos de inicialización. Las variables de entorno tienen precedencia. Se validan al arrancar conexión PostgreSQL, emisor y audiencia JWT, clave de firma de al menos 32 bytes, duración del acceso (1–60 minutos), refresh (1–30 días), el límite absoluto de renovación (1–90 días) y la pareja opcional de credenciales iniciales. `Database__InitializeOnStartup` permite configurar explícitamente la inicialización; `--migrate-only` la ejecuta de forma deliberada y termina sin abrir HTTP.
 
 Para Staging/Production, proporcionar `ConnectionStrings__Postgres`, `Jwt__SigningKey`, `ASPNETCORE_ENVIRONMENT` y, si difieren de los valores comunes, `Jwt__Issuer`/`Jwt__Audience`. Crear una base independiente y aplicar las migraciones con un rol autorizado antes de servir tráfico:
 
@@ -195,7 +197,7 @@ Login ejecuta una verificación BCrypt incluso cuando no existe la cuenta: usa u
 
 `IUserAuthorizationProvider` se comparte mediante un decorador scoped: memoriza por UUID de usuario, comparte las cargas concurrentes y permite reintentar si una carga falla o se cancela. El proveedor consulta mediante cuatro proyecciones independientes (usuario, permisos de roles, excepciones y bodegas), sin unir las tres colecciones entre sí. `PermissionAuthorizationHandler` y `PermissionChecker` usan la misma caché. Una solicitud nueva carga datos nuevos. Las actualizaciones administrativas invalidan el snapshot del actor después de tomar el bloqueo transaccional, antes de comprobar nuevamente sus permisos, para impedir escrituras con permisos revocados mientras esperaban.
 
-Medición reproducible con PostgreSQL en `AuthorizationCacheTests.Repeated_authorization_reads_execute_one_bounded_load`: tres lecturas del mismo usuario ejecutaban **9 SELECT** antes del cambio y ejecutan **4 SELECT** después. La medida cuenta las consultas del proveedor; no incluye la consulta JWT que comprueba que el usuario siga activo. Las pruebas HTTP verifican también una única carga compartida entre las dos políticas y el handler de creación, y entre la política de inventario y sus comprobaciones de bodegas. No se afirma una reducción de latencia no medida.
+Medición reproducible con PostgreSQL en `AuthorizationCacheTests.Repeated_authorization_reads_execute_one_bounded_load`: tres lecturas del mismo usuario ejecutaban **9 SELECT** antes del cambio y ejecutan **4 SELECT** después. La medida cuenta las consultas del proveedor; no incluye la consulta JWT que comprueba el sello de sesión y que el usuario siga activo. Las pruebas HTTP verifican también una única carga compartida entre las dos políticas y el handler de creación, y entre la política de inventario y sus comprobaciones de bodegas. No se afirma una reducción de latencia no medida.
 
 | Endpoint | Contrato y límites |
 | --- | --- |
