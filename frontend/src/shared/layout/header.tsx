@@ -27,7 +27,9 @@ export function Header({ onOpenMenu }: { onOpenMenu: () => void }) {
       </Button>
       <Breadcrumbs />
       <div className="ml-auto flex items-center gap-1">
-        <WarehouseSelector />
+        <div className="hidden md:block">
+          <WarehouseSelector />
+        </div>
         <Separator orientation="vertical" className="mx-1 hidden h-5 sm:block" />
         <LanguageSelector />
         <ThemeToggle />

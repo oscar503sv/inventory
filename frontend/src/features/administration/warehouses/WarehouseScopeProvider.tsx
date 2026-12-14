@@ -19,7 +19,8 @@ export function WarehouseScopeProvider({ children }: { children: ReactNode }) {
 
   const query = useQuery({
     queryKey: ['warehouse-scope', user?.id],
-    queryFn: ({ signal }) => listWarehouses(signal),
+    // Keep the shared scope request alive across remounts.
+    queryFn: () => listWarehouses(),
     enabled: canList,
     retry: false,
   });

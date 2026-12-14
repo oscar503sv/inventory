@@ -139,6 +139,7 @@ describe('App session', () => {
 
     await user.click(opener);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Bodega' })).toBeEnabled();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(opener).toHaveFocus());
   });
@@ -222,7 +223,9 @@ describe('App session', () => {
 
       await fillAndSubmit(user);
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(message);
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(message);
+      expect(alert).toHaveFocus();
       expect(screen.queryByText(PROBLEM_TEXT)).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeEnabled();
       expect(
@@ -241,6 +244,9 @@ describe('App session', () => {
     const { user } = renderApp('/login');
     await user.click(await screen.findByRole('button', { name: 'Iniciar sesión' }));
     expect(await screen.findAllByRole('alert')).toHaveLength(2);
+    expect(screen.getByLabelText('Contraseña', { selector: 'input' })).toHaveAccessibleDescription(
+      'Ingresa tu contraseña.',
+    );
 
     await user.click(screen.getByRole('button', { name: 'Mostrar contraseña' }));
     expect(screen.getByRole('textbox', { name: 'Contraseña' })).toHaveAttribute('type', 'text');
@@ -273,6 +279,7 @@ describe('App session', () => {
     );
     expect(accessTokenStore.get()).toBeNull();
     expect(refresh).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('alert')).toHaveTextContent('Tu sesión expiró.');
   });
 
   it('shows the current account and signs out locally even when logout fails', async () => {
@@ -304,8 +311,8 @@ describe('App session', () => {
     expect(logout).toHaveBeenCalledOnce();
   });
 
-  it('lists only scoped warehouses and remembers the selected ID', async () => {
-    mockSession();
+  it('loads scoped warehouses once and remembers the selected ID', async () => {
+    const fetchMock = mockSession();
     const { user } = renderApp('/inventory/stock');
     const option = await screen.findByRole('option', { name: 'Central' });
     const selector = screen.getByRole('combobox', { name: 'Bodega' });
@@ -314,5 +321,8 @@ describe('App session', () => {
     await user.selectOptions(selector, option);
     expect(selector).toHaveValue(WAREHOUSES[0]?.id);
     expect(window.localStorage.getItem('inventory.warehouseId')).toBe(WAREHOUSES[0]?.id);
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/warehouses')),
+    ).toHaveLength(1);
   });
 });

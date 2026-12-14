@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Building2, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -5,6 +6,8 @@ import { useWarehouseScope } from '@/features/administration/warehouses/warehous
 import { useApiErrorMessage } from '@/shared/api/use-api-error-message';
 
 export function WarehouseSelector() {
+  const id = useId();
+  const errorId = id + '-error';
   const { t } = useTranslation();
   const messageForError = useApiErrorMessage();
   const { warehouses, warehouseId, selectWarehouse, isLoading, error } = useWarehouseScope();
@@ -17,22 +20,24 @@ export function WarehouseSelector() {
         ? 'warehouse.empty'
         : 'warehouse.placeholder';
 
+  const selectedName = warehouses.find(({ id }) => id === warehouseId)?.name;
+
   return (
-    <div className="relative flex min-w-0 items-center">
+    <div className="relative flex min-h-9 min-w-0 items-center rounded-md border border-input bg-surface focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring hover:bg-surface-muted md:max-w-xs">
       <Building2
         aria-hidden="true"
-        className="pointer-events-none absolute left-2 hidden size-4 text-text-muted sm:block"
+        className="pointer-events-none absolute left-2 size-4 text-text-muted"
       />
-      <label htmlFor="app-warehouse" className="sr-only">
+      <label htmlFor={id} className="sr-only">
         {t('warehouse.label')}
       </label>
       <select
-        id="app-warehouse"
+        id={id}
         value={error ? '' : (warehouseId ?? '')}
         disabled={isDisabled}
-        aria-describedby={error ? 'warehouse-error' : undefined}
+        aria-describedby={error ? errorId : undefined}
         onChange={(event) => selectWarehouse(event.target.value || null)}
-        className="h-8 w-full max-w-36 cursor-pointer appearance-none truncate rounded-md border border-input bg-surface pr-6 pl-2 text-sm text-text hover:bg-surface-muted disabled:cursor-default sm:max-w-48 sm:pl-8"
+        className="absolute inset-0 z-10 size-full cursor-pointer opacity-0 disabled:cursor-default forced-colors:opacity-100"
       >
         <option value="">{t(label)}</option>
         {!error &&
@@ -42,12 +47,15 @@ export function WarehouseSelector() {
             </option>
           ))}
       </select>
+      <span aria-hidden="true" className="px-2 py-1 pr-7 pl-8 text-sm leading-tight wrap-anywhere">
+        {error ? t(label) : (selectedName ?? t(label))}
+      </span>
       <ChevronDown
         aria-hidden="true"
         className="pointer-events-none absolute right-1.5 size-3.5 text-text-muted"
       />
       {error && (
-        <span id="warehouse-error" role="status" className="sr-only">
+        <span id={errorId} role="status" className="sr-only">
           {messageForError(error)}
         </span>
       )}
