@@ -8,6 +8,21 @@ Sistema de inventario para múltiples bodegas. Backend modular con destino .NET 
 - [Arquitectura](docs/arquitectura.md): estructura y decisiones técnicas.
 - [Estado y backlog](docs/backlog.md): alcance, pendientes y evidencia de validación.
 
+## Estado del proyecto
+
+Backend de la fase 1 completo y endurecido; el frontend (punto 5) y la fase 2 (punto 6) siguen sin iniciar. Validación local del 2026-12-13 con `bash scripts/validate.sh`: compilación Release con 0 advertencias y 0 errores, **377 pruebas aprobadas, 0 fallidas, 0 omitidas** (Domain 30, Authorization 7, Application 67, API/PostgreSQL 273). La ejecución en GitHub Actions no se ha comprobado desde aquí.
+
+### Seguimiento de las auditorías del 2026-11-14
+
+Revisión del 2026-12-13 contrastando cada hallazgo de [identidad](audit/AUDIT-identity-2026-11-14.md) e [inventario](audit/AUDIT-inventory-2026-11-14.md) con el código actual.
+
+| Auditoría | Corregidos | Abiertos |
+|---|---|---|
+| Inventario | M1–M5, B1–B7 | INFO: permisos de aprobación sin uso, criterio distinto entre kardex y listado de movimientos para transferencias, `CreatedBy` como GUID |
+| Identidad | A1, M1–M8, B1, B2 | **B3** el JWT sigue válido tras logout (política documentada, sin `SecurityStamp`); **B4** sin límite absoluto de sesión en la rotación de refresh tokens; **B5** Testing siembra el administrador conocido; **B6** `GET /users/{id}/access` expone `UpdateUserAccessCommand` y `POST /users` responde 200; **B7** eventos de permisos sin cambio efectivo y revocación de sesiones fuera del dominio; **B8** fallos de bcrypt sin registrar y email en el mensaje de conflicto |
+
+Pendientes de identidad (INFO): permiso `permissions.manage` sin uso, falta `FallbackPolicy` de autenticación, algoritmo de firma JWT sin fijar, issuer/audience iguales en todos los entornos, sin HSTS ni cabeceras de seguridad, y sin cambio de contraseña. Ninguno bloquea el frontend; B3–B8 conviene planificarlos como PRs independientes.
+
 ## Ejecución local con PostgreSQL
 
 Requisitos: SDK indicado en `global.json`, runtime ASP.NET Core 10 y PostgreSQL 16 o superior. Para los scripts se necesitan Bash y `psql`. El usuario PostgreSQL debe poder crear bases (`CREATEDB`); las pruebas crean y eliminan únicamente una base temporal con nombre `inventario_erp_test_<uuid>`.
@@ -106,7 +121,7 @@ Ejemplo del cuerpo de actualización de accesos:
 
 Validación integrada de OZK-46 y OZK-47 en el checkout principal, el 2026-11-14: **161/161 pruebas aprobadas**, 0 fallidas y 0 omitidas (API/PostgreSQL 119, Application 7, Authorization 7, Domain 28); compilación Release con 0 advertencias y 0 errores, formato .NET y `git diff --check` correctos. Los TRX están en `TestResults/` con marcas de tiempo `2026-11-14_21_04_26` y `2026-11-14_21_04_27`. La validación previa de OZK-47 con 151 pruebas fue independiente y sus TRX pertenecen a su worktree.
 
-**Política de sesiones:** logout y revocación administrativa invalidan la renovación, pero los JWT emitidos continúan hasta su expiración (15 minutos por defecto, más la tolerancia de reloj de 30 segundos). Los permisos y alcances se consultan en PostgreSQL en cada solicitud; no dependen de los roles antiguos del JWT. Cada JWT comprueba además que el usuario siga activo: al desactivarlo devuelve `401`, y login/refresh denegados conservan el `403` del contrato existente. Reactivar exige un nuevo login para obtener refresh tokens; un JWT previo aún vigente vuelve a ser aceptado al reactivar. No se añade una blacklist ni nuevas dependencias o migraciones.
+**Política de sesiones:** logout y revocación administrativa invalidan la renovación, pero los JWT emitidos continúan hasta su expiración (15 minutos por defecto, más la tolerancia de reloj de 30 segundos). Los permisos y alcances se consultan en PostgreSQL en cada solicitud; no dependen de los roles antiguos del JWT. Cada JWT comprueba además que el usuario siga activo: al desactivarlo devuelve `401`. Login y refresh con credenciales o tokens inválidos, o de una cuenta inactiva, también devuelven `401` (OZK-50 y OZK-55). Reactivar exige un nuevo login para obtener refresh tokens; un JWT previo aún vigente vuelve a ser aceptado al reactivar. No se añade una blacklist ni nuevas dependencias o migraciones.
 
 ## Consultas operativas
 
