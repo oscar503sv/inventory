@@ -8,6 +8,7 @@ interface WarehouseScope {
   selectWarehouse(id: string | null): void;
   isLoading: boolean;
   error: Error | null;
+  retry(): void;
 }
 
 export const WarehouseScopeContext = createContext<WarehouseScope | null>(null);

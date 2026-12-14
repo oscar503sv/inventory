@@ -67,6 +67,8 @@ function mockSession(overrides: MockSession = {}) {
         });
       case '/api/v1/warehouses':
         return Response.json(WAREHOUSES);
+      case '/api/v2/inventory/stock':
+        return Response.json({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 });
       case '/api/v1/auth/logout':
         expect(headers.get('X-Requested-With')).toBe('XMLHttpRequest');
         expect(headers.get('Authorization')).toBe(`Bearer ${ACCESS_TOKEN}`);
@@ -274,9 +276,13 @@ describe('App session', () => {
     await expect(apiRequest('/api/v1/stock', z.unknown())).rejects.toMatchObject({ status: 401 });
 
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument();
-    expect(new URLSearchParams(router.state.location.search).get('next')).toBe(
-      '/inventory/stock?bin=A#main-content',
+    const next = new URL(
+      new URLSearchParams(router.state.location.search).get('next') ?? '',
+      location.origin,
     );
+    expect(next.pathname).toBe('/inventory/stock');
+    expect(next.searchParams.get('bin')).toBe('A');
+    expect(next.hash).toBe('#main-content');
     expect(accessTokenStore.get()).toBeNull();
     expect(refresh).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('alert')).toHaveTextContent('Tu sesión expiró.');

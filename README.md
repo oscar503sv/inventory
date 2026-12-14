@@ -103,6 +103,8 @@ La aplicación restaura la sesión al arrancar mediante la cookie `HttpOnly`. El
 
 Las rutas privadas redirigen a `/login?next=…` para recuperar la ruta, los parámetros y el fragmento tras iniciar sesión. Se admiten rutas relativas al mismo origen. Si el destino falta o no es válido, se abre la primera sección permitida. La API entrega los permisos efectivos en `GET /api/v1/users/me`; el menú lateral usa esos permisos y las rutas protegidas muestran un 403 localizado cuando falta autorización. Para consultar nombres en el selector de bodegas también se requiere `inventory.read`.
 
+Las rutas de Operación incluyen existencias, movimientos (con detalle enlazable) y kardex. Los filtros y la paginación quedan en la URL. Las fechas de filtro abarcan días UTC completos y las tablas muestran las fechas en la zona horaria local. El kardex requiere producto y bodega, y conserva el saldo acumulado al cambiar de página. Las tablas usan TanStack Table con paginación del servidor y cargan sus pantallas bajo demanda.
+
 El job `frontend` de `.github/workflows/validation.yml` ejecuta `npm ci`, typecheck, lint, test y build, separado del job del backend.
 
 ## Contrato de movimientos e integridad

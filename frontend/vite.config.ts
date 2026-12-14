@@ -35,6 +35,10 @@ export default defineConfig({
               name: 'radix',
               test: /node_modules[\\/](radix-ui|@radix-ui)[\\/]/,
             },
+            {
+              name: 'table',
+              test: /node_modules[\\/]@tanstack[\\/](react-table|table-core)[\\/]/,
+            },
             { name: 'vendor', test: /node_modules[\\/]/ },
           ],
         },

@@ -44,6 +44,7 @@ export function WarehouseScopeProvider({ children }: { children: ReactNode }) {
         selectWarehouse,
         isLoading: canList && query.isPending,
         error: query.error,
+        retry: () => void query.refetch(),
       }}
     >
       {children}

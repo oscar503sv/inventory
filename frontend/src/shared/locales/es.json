@@ -86,5 +86,25 @@
   },
   "forbidden": {
     "title": "403 · Acceso denegado"
+  },
+  "list": {
+    "pagination": "Paginación",
+    "pagePending": "Página {{page}}",
+    "pageSummary": "Página {{page}} de {{pages}} · {{total}} resultados",
+    "pageUnavailable": "La página {{page}} supera el límite de esta consulta ({{pages}}).",
+    "lastPage": "Ir a la última página",
+    "pageLimit": "Acota los filtros para ver más resultados.",
+    "pageSize": "Filas por página",
+    "previous": "Página anterior",
+    "next": "Página siguiente",
+    "filters": "Filtros",
+    "applied_one": "{{count}} filtro aplicado",
+    "applied_other": "{{count}} filtros aplicados",
+    "reset": "Restablecer filtros",
+    "scroll": "Desplázate horizontalmente para ver todas las columnas",
+    "noOptions": "No hay opciones que coincidan",
+    "search": "Buscar…",
+    "loadMore": "Cargar más",
+    "clearSelection": "Quitar selección de {{label}}"
   }
 }

@@ -2,15 +2,69 @@
   "inventory": {
     "stock": {
       "title": "Existencias",
-      "description": "Saldos por bodega con filtros visibles y paginación del servidor."
+      "empty": "Ninguna existencia coincide con estos filtros.",
+      "belowMinimum": "Bajo el mínimo"
     },
     "movements": {
       "title": "Movimientos",
-      "description": "Entradas, salidas, transferencias y ajustes con trazabilidad completa."
+      "empty": "Ningún movimiento coincide con estos filtros."
     },
     "kardex": {
       "title": "Kardex",
-      "description": "Historial de un producto por bodega con saldos de apertura y cierre."
+      "selection": "Selecciona un producto y una bodega para consultar su historial.",
+      "empty": "Ningún registro del kardex coincide con estos filtros.",
+      "opening": "Saldo de apertura de esta página: {{balance}}",
+      "openingHelp": "Saldo justo antes del primer movimiento visible, incluido el historial anterior."
+    },
+    "fields": {
+      "product": "Producto",
+      "productId": "ID de producto",
+      "productOption": "{{name}} · {{sku}}",
+      "warehouse": "Bodega",
+      "quantity": "Cantidad",
+      "reserved": "Reservada",
+      "available": "Disponible",
+      "minimum": "Mínimo",
+      "unavailable": "No disponible",
+      "notApplicable": "—",
+      "number": "Movimiento",
+      "type": "Tipo",
+      "origin": "Origen",
+      "destination": "Destino",
+      "date": "Fecha y hora",
+      "lines": "Líneas",
+      "change": "Variación",
+      "balance": "Saldo acumulado",
+      "unitCost": "Costo unitario",
+      "notes": "Notas"
+    },
+    "filters": {
+      "chooseWarehouse": "Seleccionar bodega",
+      "allWarehouses": "Todas las bodegas autorizadas",
+      "chooseProduct": "Seleccionar producto",
+      "allProducts": "Todos los productos",
+      "allTypes": "Todos los tipos",
+      "apply": "Aplicar",
+      "invalidProductId": "Ingresa un UUID de producto válido."
+    },
+    "dates": {
+      "from": "Desde (UTC)",
+      "to": "Hasta (UTC)",
+      "invalid": "Ingresa fechas válidas.",
+      "reversed": "La fecha inicial debe ser anterior o igual a la fecha final.",
+      "window": "Selecciona un rango de hasta 366 días."
+    },
+    "types": {
+      "Entry": "Entrada",
+      "Exit": "Salida",
+      "Transfer": "Transferencia",
+      "Adjustment": "Ajuste"
+    },
+    "detail": {
+      "title": "Detalle del movimiento",
+      "description": "Información del movimiento y sus productos",
+      "notFound": "El movimiento no existe o está fuera de tu acceso a bodegas.",
+      "empty": "Este movimiento no tiene líneas."
     }
   }
 }
