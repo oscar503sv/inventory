@@ -60,11 +60,18 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, AuthResu
             .ToListAsync(cancellationToken);
 
         var now = _clock.UtcNow;
-        var accessToken = _jwt.GenerateAccessToken(user.Id, user.Email, roleNames);
+        var accessToken = _jwt.GenerateAccessToken(user.Id, user.Email, user.SecurityStamp, roleNames);
         var (token, tokenHash) = _refreshTokens.Generate();
 
-        _db.RefreshTokens.Add(new RefreshToken(user.Id, tokenHash, now, _refreshTokens.GetRefreshTokenExpiry(now)));
-        await _db.SaveChangesAsync(cancellationToken);
+        await _db.ExecuteSessionUpdateAsync(user.Id, async () =>
+        {
+            if (!await _db.Users.AnyAsync(u => u.Id == user.Id && u.IsActive && u.SecurityStamp == user.SecurityStamp,
+                cancellationToken))
+                throw new UnauthorizedException("Invalid credentials.");
+
+            _db.RefreshTokens.Add(new RefreshToken(user.Id, tokenHash, now, _refreshTokens.GetRefreshTokenExpiry(now)));
+            await _db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
 
         return new AuthResultDto(
             accessToken, token, _jwt.GetAccessTokenExpiry(now), user.Id, user.Email, roleNames);

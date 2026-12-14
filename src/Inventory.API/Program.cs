@@ -8,6 +8,7 @@ using Inventory.API.RateLimiting;
 using Inventory.Application;
 using Inventory.Application.Common.Abstractions;
 using Inventory.Infrastructure;
+using Inventory.Infrastructure.Security;
 using Inventory.Persistence;
 using Inventory.Persistence.Seed;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -40,6 +41,7 @@ try
 
     var config = builder.Configuration;
     var settings = RuntimeSettings.Load(config, builder.Environment);
+    settings.Jwt.ValidateSessionLifetime();
 
     // --- Application composition (Clean Architecture layers) ---
     builder.Services.AddPersistence(settings.Postgres);
@@ -64,10 +66,12 @@ try
                 OnTokenValidated = async context =>
                 {
                     var id = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                    var stamp = context.Principal?.FindFirst(JwtTokenGenerator.SecurityStampClaim)?.Value;
                     var db = context.HttpContext.RequestServices.GetRequiredService<IApplicationDbContext>();
-                    if (!Guid.TryParse(id, out var userId) ||
-                        !await db.Users.AnyAsync(u => u.Id == userId && u.IsActive, context.HttpContext.RequestAborted))
-                        context.Fail("User is no longer active.");
+                    if (!Guid.TryParse(id, out var userId) || !Guid.TryParse(stamp, out var securityStamp) ||
+                        !await db.Users.AnyAsync(u => u.Id == userId && u.IsActive && u.SecurityStamp == securityStamp,
+                            context.HttpContext.RequestAborted))
+                        context.Fail("Session is no longer valid.");
                 }
             };
             options.TokenValidationParameters = new TokenValidationParameters

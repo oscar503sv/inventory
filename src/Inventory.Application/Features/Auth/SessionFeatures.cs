@@ -1,5 +1,6 @@
 using Inventory.Application.Common.Abstractions;
 using Inventory.Application.Common.Exceptions;
+using Inventory.Domain.Identity;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Shared.Authorization;
@@ -8,9 +9,10 @@ namespace Inventory.Application.Features.Auth;
 
 public static class SessionRevocation
 {
-    public static async Task RevokeAsync(IApplicationDbContext db, Guid userId, DateTime now, CancellationToken ct)
+    public static async Task RevokeAsync(IApplicationDbContext db, User user, DateTime now, CancellationToken ct)
     {
-        var tokens = await db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAtUtc == null).ToListAsync(ct);
+        user.RotateSecurityStamp();
+        var tokens = await db.RefreshTokens.Where(t => t.UserId == user.Id && t.RevokedAtUtc == null).ToListAsync(ct);
         foreach (var token in tokens) token.Revoke(now);
     }
 }
@@ -22,9 +24,13 @@ public sealed class RevokeSessionsHandler(IApplicationDbContext db, ICurrentUser
     public async Task Handle(RevokeSessionsCommand request, CancellationToken ct)
     {
         var userId = request.UserId ?? currentUser.UserId ?? throw new ForbiddenAccessException();
-        if (!await db.Users.AnyAsync(u => u.Id == userId, ct)) throw NotFoundException.For("User", userId);
-        await SessionRevocation.RevokeAsync(db, userId, clock.UtcNow, ct);
-        await db.SaveChangesAsync(ct);
+        await db.ExecuteSessionUpdateAsync(userId, async () =>
+        {
+            var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId, ct)
+                ?? throw NotFoundException.For("User", userId);
+            await SessionRevocation.RevokeAsync(db, user, clock.UtcNow, ct);
+            await db.SaveChangesAsync(ct);
+        }, ct);
     }
 }
 

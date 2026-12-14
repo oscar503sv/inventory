@@ -9,17 +9,20 @@ namespace Inventory.Infrastructure.Security;
 
 public sealed class JwtTokenGenerator : IJwtTokenGenerator
 {
+    public const string SecurityStampClaim = "security_stamp";
+
     private readonly JwtOptions _options;
 
     public JwtTokenGenerator(IOptions<JwtOptions> options) => _options = options.Value;
 
-    public string GenerateAccessToken(Guid userId, string email, IEnumerable<string> roles)
+    public string GenerateAccessToken(Guid userId, string email, Guid securityStamp, IEnumerable<string> roles)
     {
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, userId.ToString()),
             new("sub", userId.ToString()),
             new(ClaimTypes.Email, email),
+            new(SecurityStampClaim, securityStamp.ToString()),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
         claims.AddRange(roles.Select(r => new Claim(ClaimTypes.Role, r)));

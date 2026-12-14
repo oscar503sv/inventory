@@ -28,4 +28,6 @@ public sealed class RefreshTokenService : IRefreshTokenService
     }
 
     public DateTime GetRefreshTokenExpiry(DateTime issuedAtUtc) => issuedAtUtc.AddDays(_options.RefreshTokenDays);
+
+    public DateTime GetSessionExpiry(DateTime sessionStartedAtUtc) => sessionStartedAtUtc.AddDays(_options.SessionMaxDays);
 }

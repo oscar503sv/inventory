@@ -15,6 +15,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.FullName).HasMaxLength(256);
         builder.Property(u => u.PasswordHash).HasMaxLength(512).IsRequired();
         builder.Property(u => u.IsActive);
+        builder.Property(u => u.SecurityStamp).HasDefaultValueSql("gen_random_uuid()");
         builder.Property(u => u.HasAllWarehousesAccess);
         builder.HasIndex(u => u.Email).IsUnique();
 
@@ -105,6 +106,7 @@ public sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refresh
         builder.ToTable("refresh_tokens");
         builder.HasKey(t => t.Id);
         builder.Property(t => t.TokenHash).HasMaxLength(512).IsRequired();
+        builder.Property(t => t.SessionStartedAtUtc).HasDefaultValueSql("CURRENT_TIMESTAMP");
         builder.Property(t => t.ReplacedByTokenHash).HasMaxLength(512);
         builder.HasIndex(t => t.TokenHash);
         builder.HasIndex(t => t.UserId);

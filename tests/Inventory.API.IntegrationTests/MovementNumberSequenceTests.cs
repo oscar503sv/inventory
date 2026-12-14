@@ -35,9 +35,9 @@ public sealed class MovementNumberSequenceTests(PostgresApiFixture fixture) : IC
     {
         var helper = new OperationalApiData(fixture.Factory);
         var data = await helper.SeedAsync();
-        using var client = await helper.LoginAsync();
+        using var originalClient = await helper.LoginAsync();
         var command = new CreateEntryCommand(data.Source, [new(data.Product, 1)], IdempotencyKey: Guid.NewGuid());
-        using var response = await client.PostAsJsonAsync("/api/v1/inventory/entries", command);
+        using var response = await originalClient.PostAsJsonAsync("/api/v1/inventory/entries", command);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var first = (await response.Content.ReadFromJsonAsync<MovementDto>())!;
         using var scope = fixture.Factory.Services.CreateScope();
@@ -46,6 +46,8 @@ public sealed class MovementNumberSequenceTests(PostgresApiFixture fixture) : IC
         await migrator.MigrateAsync("20261116052329_InventoryRelationalConstraints");
         await migrator.MigrateAsync();
         Assert.False(db.Database.HasPendingModelChanges());
+        // Reapplying the session migration assigns a new security stamp.
+        using var client = await helper.LoginAsync();
         var before = await db.Database.SqlQuery<long>($"SELECT last_value AS \"Value\" FROM inventory_movement_number_seq").SingleAsync();
         using var replay = await client.PostAsJsonAsync("/api/v1/inventory/entries", command);
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
