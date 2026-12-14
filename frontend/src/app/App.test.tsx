@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { App } from './App';
@@ -16,5 +17,19 @@ describe('App', () => {
       'href',
       '#main-content',
     );
+  });
+
+  it('returns focus to the menu button when the mobile drawer closes', async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    const opener = await screen.findByRole('button', { name: 'Abrir menú de navegación' });
+    await user.click(opener);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 });
