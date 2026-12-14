@@ -1,0 +1,16 @@
+{
+  "auth": {
+    "email": "Email",
+    "name": "Name",
+    "password": "Password",
+    "signIn": "Sign in",
+    "signingIn": "Signing in…",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "invalidEmail": "Enter a valid email address.",
+    "invalidPassword": "Enter a valid password up to 72 bytes long.",
+    "invalidCredentials": "Incorrect email or password.",
+    "profile": "Profile",
+    "signOutFailed": "You signed out of this page. The server could not confirm sign-out."
+  }
+}

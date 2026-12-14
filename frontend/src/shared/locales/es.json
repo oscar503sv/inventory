@@ -46,14 +46,14 @@
     }
   },
   "warehouse": {
-    "placeholder": "Todas las bodegas",
-    "pending": "El selector de bodega estará disponible al iniciar sesión."
+    "label": "Bodega",
+    "placeholder": "Todas las bodegas disponibles",
+    "empty": "No hay bodegas disponibles",
+    "loading": "Cargando bodegas…",
+    "unavailable": "No se pudieron cargar las bodegas"
   },
   "account": {
     "menu": "Menú de cuenta",
-    "title": "Cuenta",
-    "signedOut": "Sin sesión iniciada",
-    "profile": "Perfil",
     "signOut": "Cerrar sesión"
   },
   "errors": {
@@ -68,7 +68,9 @@
       "conflict": "La operación entra en conflicto con datos existentes. Recarga e inténtalo de nuevo.",
       "unprocessable": "La operación no cumple una regla del inventario.",
       "tooManyRequests": "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
-      "serverError": "El servidor no pudo completar la operación. Inténtalo más tarde."
+      "serverError": "El servidor no pudo completar la operación. Inténtalo más tarde.",
+      "retryAfter_one": "Demasiados intentos. Inténtalo en {{count}} segundo.",
+      "retryAfter_other": "Demasiados intentos. Inténtalo en {{count}} segundos."
     }
   },
   "notFound": {
@@ -81,5 +83,8 @@
     "description": "Ocurrió un error inesperado. Recarga la página o vuelve al inicio.",
     "reload": "Recargar",
     "home": "Ir al inicio"
+  },
+  "forbidden": {
+    "title": "403 · Acceso denegado"
   }
 }

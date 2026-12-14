@@ -9,13 +9,14 @@ export type ApiErrorKind = 'http' | 'network' | 'invalid-response';
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number | null;
+  readonly retryAfterSeconds: number | null;
   readonly problem: ProblemDetails | null;
 
   constructor(
     kind: ApiErrorKind,
     status: number | null,
     problem: ProblemDetails | null,
-    options?: { cause?: unknown },
+    options?: { cause?: unknown; retryAfterSeconds?: number | null },
   ) {
     super(
       status === null ? 'API request failed' : `API request failed with status ${status}`,
@@ -25,5 +26,6 @@ export class ApiError extends Error {
     this.kind = kind;
     this.status = status;
     this.problem = problem;
+    this.retryAfterSeconds = options?.retryAfterSeconds ?? null;
   }
 }

@@ -46,14 +46,14 @@
     }
   },
   "warehouse": {
-    "placeholder": "All warehouses",
-    "pending": "The warehouse selector will be available after signing in."
+    "label": "Warehouse",
+    "placeholder": "All available warehouses",
+    "empty": "No warehouses available",
+    "loading": "Loading warehouses…",
+    "unavailable": "Warehouses could not be loaded"
   },
   "account": {
     "menu": "Account menu",
-    "title": "Account",
-    "signedOut": "Not signed in",
-    "profile": "Profile",
     "signOut": "Sign out"
   },
   "errors": {
@@ -68,7 +68,9 @@
       "conflict": "The operation conflicts with existing data. Reload and try again.",
       "unprocessable": "The operation breaks an inventory rule.",
       "tooManyRequests": "Too many attempts. Wait a moment and try again.",
-      "serverError": "The server could not complete the operation. Try again later."
+      "serverError": "The server could not complete the operation. Try again later.",
+      "retryAfter_one": "Too many attempts. Try again in {{count}} second.",
+      "retryAfter_other": "Too many attempts. Try again in {{count}} seconds."
     }
   },
   "notFound": {
@@ -81,5 +83,8 @@
     "description": "An unexpected error occurred. Reload the page or go back home.",
     "reload": "Reload",
     "home": "Go home"
+  },
+  "forbidden": {
+    "title": "403 · Access denied"
   }
 }

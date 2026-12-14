@@ -97,7 +97,11 @@ npm run dev
 | `npm run preview` | Sirve localmente el build de `dist/` |
 | `npm run format` | Formatea con Prettier |
 
-Los textos de interfaz están en `src/features/*/locales` y `src/shared/locales`, con español por defecto e inglés disponible. Las claves están tipadas: `npm run typecheck` falla si una falta. Tema (claro, oscuro o sistema) e idioma se guardan en `localStorage`, y el tema se aplica antes del primer pintado. La barra lateral se filtra por permisos efectivos; hasta que exista el inicio de sesión, la aplicación arranca sin permisos y muestra el estado vacío. La sesión y la pantalla de acceso quedan para la siguiente entrega.
+Los textos de interfaz están en `src/features/*/locales` y `src/shared/locales`, con español por defecto e inglés disponible. Las claves están tipadas: `npm run typecheck` falla si una falta. Tema (claro, oscuro o sistema) e idioma se guardan en `localStorage`, y el tema se aplica antes del primer pintado. La última bodega elegida también se recuerda por ID y solo se aplica si sigue disponible para la cuenta.
+
+La aplicación restaura la sesión al arrancar mediante la cookie `HttpOnly`. El token de acceso permanece en memoria. Ante un `401` de una solicitud autenticada, las solicitudes concurrentes comparten una renovación y cada una reintenta una vez. En navegadores con Web Locks, las pestañas del mismo origen también turnan la rotación de la cookie. Si la renovación falla, la aplicación borra la sesión y la caché de consultas. El cierre de sesión también limpia el estado local si falla la solicitud al servidor.
+
+Las rutas privadas redirigen a `/login?next=…` para recuperar la ruta, los parámetros y el fragmento tras iniciar sesión. Se admiten rutas relativas al mismo origen. Si el destino falta o no es válido, se abre la primera sección permitida. La API entrega los permisos efectivos en `GET /api/v1/users/me`; el menú lateral usa esos permisos y las rutas protegidas muestran un 403 localizado cuando falta autorización. Para consultar nombres en el selector de bodegas también se requiere `inventory.read`.
 
 El job `frontend` de `.github/workflows/validation.yml` ejecuta `npm ci`, typecheck, lint, test y build, separado del job del backend.
 
