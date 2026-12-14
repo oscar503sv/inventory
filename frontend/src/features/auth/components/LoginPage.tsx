@@ -27,9 +27,11 @@ export default function LoginPage() {
     session.status === 'unauthenticated'
       ? session.error instanceof ApiError && session.error.status === 429
         ? apiErrorMessage(session.error)
-        : session.reason === 'logout' && session.error
-          ? t('auth.signOutFailed')
-          : null
+        : session.reason === 'expired'
+          ? t('auth.sessionExpired')
+          : session.reason === 'logout' && session.error
+            ? t('auth.signOutFailed')
+            : null
       : null;
 
   return (

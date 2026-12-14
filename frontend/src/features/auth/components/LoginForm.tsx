@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff } from 'lucide-react';
 import { m, useReducedMotion } from 'motion/react';
@@ -70,7 +70,7 @@ export function LoginForm() {
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="space-y-4">
       {submitError && (
-        <FieldError id="login-error">
+        <FieldError id="login-error" shouldFocus>
           {submitError.cause instanceof ApiError && submitError.cause.status === 401
             ? t('auth.invalidCredentials')
             : apiErrorMessage(submitError.cause)}
@@ -93,7 +93,9 @@ export function LoginForm() {
           className={INPUT_CLASS}
         />
         {errors.email && (
-          <FieldError id="login-email-error">{t(INVALID_FIELD_KEYS.email)}</FieldError>
+          <FieldError id="login-email-error" shouldFocus={errors.email.type === 'server'}>
+            {t(INVALID_FIELD_KEYS.email)}
+          </FieldError>
         )}
       </div>
 
@@ -124,7 +126,16 @@ export function LoginForm() {
           </Button>
         </div>
         {errors.password && (
-          <FieldError id="login-password-error">{t(INVALID_FIELD_KEYS.password)}</FieldError>
+          <FieldError
+            id="login-password-error"
+            shouldFocus={errors.password.type === 'server' && errors.email?.type !== 'server'}
+          >
+            {t(
+              errors.password.type === 'too_small'
+                ? 'auth.passwordRequired'
+                : INVALID_FIELD_KEYS.password,
+            )}
+          </FieldError>
         )}
       </div>
 
@@ -135,12 +146,26 @@ export function LoginForm() {
   );
 }
 
-function FieldError({ id, children }: { id: string; children: string }) {
+function FieldError({
+  id,
+  children,
+  shouldFocus = false,
+}: {
+  id: string;
+  children: string;
+  shouldFocus?: boolean;
+}) {
   const prefersReducedMotion = useReducedMotion();
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (shouldFocus) ref.current?.focus();
+  }, [children, shouldFocus]);
   return (
     <m.p
+      ref={ref}
       id={id}
       role="alert"
+      tabIndex={shouldFocus ? -1 : undefined}
       initial={prefersReducedMotion ? false : { opacity: 0, x: -2 }}
       animate={{ opacity: 1, x: 0 }}
       className="text-sm text-destructive"

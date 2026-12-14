@@ -86,5 +86,25 @@
   },
   "forbidden": {
     "title": "403 · Access denied"
+  },
+  "list": {
+    "pagination": "Pagination",
+    "pagePending": "Page {{page}}",
+    "pageSummary": "Page {{page}} of {{pages}} · {{total}} results",
+    "pageUnavailable": "Page {{page}} is beyond this query’s last page ({{pages}}).",
+    "lastPage": "Go to last page",
+    "pageLimit": "Narrow the filters to view more results.",
+    "pageSize": "Rows per page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "filters": "Filters",
+    "applied_one": "{{count}} filter applied",
+    "applied_other": "{{count}} filters applied",
+    "reset": "Reset filters",
+    "scroll": "Scroll sideways to see all columns",
+    "noOptions": "No matching options",
+    "search": "Search…",
+    "loadMore": "Load more",
+    "clearSelection": "Clear {{label}} selection"
   }
 }

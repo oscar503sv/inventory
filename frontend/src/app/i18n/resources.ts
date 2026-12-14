@@ -25,7 +25,7 @@ export const resources = {
     translation: {
       ...(sharedEn satisfies typeof sharedEs),
       ...(authEn satisfies typeof authEs),
-      ...inventoryEn,
+      ...(inventoryEn satisfies typeof inventoryEs),
       ...catalogEn,
       ...administrationEn,
     },

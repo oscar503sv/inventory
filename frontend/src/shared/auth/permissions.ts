@@ -23,10 +23,3 @@ export const permissionCodes = {
 } as const;
 
 export type PermissionCode = (typeof permissionCodes)[keyof typeof permissionCodes];
-
-export function hasPermission(
-  granted: ReadonlySet<string>,
-  required: PermissionCode | undefined,
-): boolean {
-  return required === undefined || granted.has(required);
-}

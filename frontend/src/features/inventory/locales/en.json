@@ -2,15 +2,69 @@
   "inventory": {
     "stock": {
       "title": "Stock",
-      "description": "Balances per warehouse with visible filters and server-side pagination."
+      "empty": "No stock matches these filters.",
+      "belowMinimum": "Below minimum"
     },
     "movements": {
       "title": "Movements",
-      "description": "Entries, exits, transfers and adjustments with full traceability."
+      "empty": "No movements match these filters."
     },
     "kardex": {
       "title": "Kardex",
-      "description": "Product history per warehouse with opening and closing balances."
+      "selection": "Select a product and a warehouse to view its stock history.",
+      "empty": "No ledger entries match these filters.",
+      "opening": "Opening balance on this page: {{balance}}",
+      "openingHelp": "Balance immediately before the first movement shown, including earlier history."
+    },
+    "fields": {
+      "product": "Product",
+      "productId": "Product ID",
+      "productOption": "{{name}} · {{sku}}",
+      "warehouse": "Warehouse",
+      "quantity": "Quantity",
+      "reserved": "Reserved",
+      "available": "Available",
+      "minimum": "Minimum",
+      "unavailable": "Unavailable",
+      "notApplicable": "—",
+      "number": "Movement",
+      "type": "Type",
+      "origin": "Origin",
+      "destination": "Destination",
+      "date": "Date and time",
+      "lines": "Lines",
+      "change": "Change",
+      "balance": "Running balance",
+      "unitCost": "Unit cost",
+      "notes": "Notes"
+    },
+    "filters": {
+      "chooseWarehouse": "Choose warehouse",
+      "allWarehouses": "All authorized warehouses",
+      "chooseProduct": "Choose product",
+      "allProducts": "All products",
+      "allTypes": "All types",
+      "apply": "Apply",
+      "invalidProductId": "Enter a valid product UUID."
+    },
+    "dates": {
+      "from": "From (UTC)",
+      "to": "Through (UTC)",
+      "invalid": "Enter valid dates.",
+      "reversed": "The start date must be on or before the end date.",
+      "window": "Select a date range of up to 366 days."
+    },
+    "types": {
+      "Entry": "Entry",
+      "Exit": "Exit",
+      "Transfer": "Transfer",
+      "Adjustment": "Adjustment"
+    },
+    "detail": {
+      "title": "Movement details",
+      "description": "Movement information and product lines",
+      "notFound": "The movement was not found or is outside your warehouse access.",
+      "empty": "This movement has no lines."
     }
   }
 }

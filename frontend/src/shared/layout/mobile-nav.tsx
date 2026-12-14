@@ -11,6 +11,7 @@ import {
 
 import { SidebarBrand } from './sidebar-brand';
 import { SidebarNav } from './sidebar-nav';
+import { WarehouseSelector } from './warehouse-selector';
 
 interface MobileNavProps {
   open: boolean;
@@ -44,6 +45,9 @@ export function MobileNav({ open, onOpenChange }: MobileNavProps) {
           <SheetDescription>{t('nav.mobileDescription')}</SheetDescription>
         </SheetHeader>
         <SidebarBrand collapsed={false} />
+        <div className="px-3 py-2">
+          <WarehouseSelector />
+        </div>
         <SidebarNav collapsed={false} onNavigate={() => onOpenChange(false)} />
       </SheetContent>
     </Sheet>

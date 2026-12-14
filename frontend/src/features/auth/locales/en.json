@@ -9,6 +9,8 @@
     "hidePassword": "Hide password",
     "invalidEmail": "Enter a valid email address.",
     "invalidPassword": "Enter a valid password up to 72 bytes long.",
+    "passwordRequired": "Enter your password.",
+    "sessionExpired": "Your session expired. Sign in again to continue.",
     "invalidCredentials": "Incorrect email or password.",
     "profile": "Profile",
     "signOutFailed": "You signed out of this page. The server could not confirm sign-out."

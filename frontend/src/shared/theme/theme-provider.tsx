@@ -25,7 +25,15 @@ function systemTheme(): ResolvedTheme {
 }
 
 function applyTheme(theme: ResolvedTheme): void {
-  document.documentElement.classList.toggle('dark', theme === 'dark');
+  const root = document.documentElement;
+  root.classList.toggle('dark', theme === 'dark');
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute(
+      'content',
+      getComputedStyle(root).getPropertyValue('--canvas').trim() ||
+        (theme === 'dark' ? '#09090b' : '#fafafa'),
+    );
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
