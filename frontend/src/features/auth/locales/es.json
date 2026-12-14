@@ -1,0 +1,16 @@
+{
+  "auth": {
+    "email": "Correo electrónico",
+    "name": "Nombre",
+    "password": "Contraseña",
+    "signIn": "Iniciar sesión",
+    "signingIn": "Iniciando sesión…",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña",
+    "invalidEmail": "Ingresa un correo electrónico válido.",
+    "invalidPassword": "Ingresa una contraseña válida de hasta 72 bytes.",
+    "invalidCredentials": "Correo electrónico o contraseña incorrectos.",
+    "profile": "Perfil",
+    "signOutFailed": "Se cerró la sesión en esta página. No se pudo confirmar el cierre en el servidor."
+  }
+}

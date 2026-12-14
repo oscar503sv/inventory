@@ -71,7 +71,7 @@ public sealed class CorsTests(PostgresApiFixture fixture) : IClassFixture<Postgr
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal(AllowedOrigin, Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
-        Assert.Equal("X-Correlation-Id", Assert.Single(response.Headers.GetValues("Access-Control-Expose-Headers")));
+        Assert.Equal("X-Correlation-Id,Retry-After", Assert.Single(response.Headers.GetValues("Access-Control-Expose-Headers")));
         Assert.Equal("test-correlation-id", Assert.Single(response.Headers.GetValues("X-Correlation-Id")));
     }
 

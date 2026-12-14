@@ -1,5 +1,7 @@
 import administrationEn from '@/features/administration/locales/en.json';
 import administrationEs from '@/features/administration/locales/es.json';
+import authEn from '@/features/auth/locales/en.json';
+import authEs from '@/features/auth/locales/es.json';
 import catalogEn from '@/features/catalog/locales/en.json';
 import catalogEs from '@/features/catalog/locales/es.json';
 import inventoryEn from '@/features/inventory/locales/en.json';
@@ -13,6 +15,7 @@ export const resources = {
   es: {
     translation: {
       ...sharedEs,
+      ...authEs,
       ...inventoryEs,
       ...catalogEs,
       ...administrationEs,
@@ -20,7 +23,8 @@ export const resources = {
   },
   en: {
     translation: {
-      ...sharedEn,
+      ...(sharedEn satisfies typeof sharedEs),
+      ...(authEn satisfies typeof authEs),
       ...inventoryEn,
       ...catalogEn,
       ...administrationEn,

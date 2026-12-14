@@ -4,10 +4,11 @@ import { z } from 'zod';
 import i18n from '@/app/i18n';
 
 import { ApiError } from './api-error';
-import { accessTokenStore, apiRequest } from './client';
+import { accessTokenStore, apiRequest, apiRequestEmpty } from './client';
 import { resolveApiErrorMessageKey } from './error-messages';
 
 const fetchMock = vi.fn<typeof fetch>();
+const USER_ID = '4f1e5d64-3ea5-4e1f-9d3f-9b2f7b1c0a11';
 
 function jsonResponse(body: unknown, status: number, contentType = 'application/json'): Response {
   return new Response(JSON.stringify(body), {
@@ -23,6 +24,7 @@ function capturedRequest(): { url: string; init: RequestInit } {
 }
 
 afterEach(() => {
+  fetchMock.mockReset();
   vi.unstubAllGlobals();
   accessTokenStore.clear();
 });
@@ -127,5 +129,135 @@ describe('apiRequest', () => {
     if (!(error instanceof ApiError)) throw new Error('Expected an ApiError');
     expect(error.kind).toBe('network');
     expect(resolveApiErrorMessageKey(error)).toBe('errors.network');
+  });
+});
+
+describe('authenticated request retry', () => {
+  it('shares one refresh between concurrent 401s and reuses it for a delayed 401', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    accessTokenStore.set('expired');
+    let releaseSlowResponse = () => {};
+    const slowResponse = new Promise<void>((resolve) => {
+      releaseSlowResponse = resolve;
+    });
+
+    fetchMock.mockImplementation(async (url, init) => {
+      const path = String(url);
+      const authorization = new Headers(init?.headers).get('Authorization');
+      if (path.endsWith('/auth/refresh'))
+        return Response.json({ accessToken: 'renewed', userId: USER_ID });
+      if (authorization === 'Bearer renewed') return Response.json(path);
+      expect(authorization).toBe('Bearer expired');
+      if (path.endsWith('/slow')) await slowResponse;
+      return new Response(null, { status: 401 });
+    });
+
+    const slow = apiRequest('/slow', z.string());
+    await expect(
+      Promise.all([apiRequest('/first', z.string()), apiRequest('/second', z.string())]),
+    ).resolves.toEqual(['/first', '/second']);
+    releaseSlowResponse();
+    await expect(slow).resolves.toBe('/slow');
+
+    const paths = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(paths.filter((path) => path.endsWith('/auth/refresh'))).toHaveLength(1);
+    expect(paths).toHaveLength(7);
+  });
+
+  it('returns a second 401 without refreshing or retrying again', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    accessTokenStore.set('expired');
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ accessToken: 'renewed', userId: USER_ID }))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }));
+
+    await expect(apiRequest('/private', z.unknown())).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/private',
+      '/api/v1/auth/refresh',
+      '/private',
+    ]);
+  });
+
+  it('refreshes an expired access token before retrying logout with the cookie and CSRF header', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    accessTokenStore.set('expired');
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ accessToken: 'renewed', userId: USER_ID }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await expect(
+      apiRequestEmpty('/api/v1/auth/logout', { method: 'POST' }),
+    ).resolves.toBeUndefined();
+
+    const requests = fetchMock.mock.calls.map(([url, init]) => ({
+      url,
+      method: init?.method,
+      auth: new Headers(init?.headers).get('Authorization'),
+      csrf: new Headers(init?.headers).get('X-Requested-With'),
+      credentials: init?.credentials,
+    }));
+    expect(requests).toEqual([
+      {
+        url: '/api/v1/auth/logout',
+        method: 'POST',
+        auth: 'Bearer expired',
+        csrf: 'XMLHttpRequest',
+        credentials: 'include',
+      },
+      {
+        url: '/api/v1/auth/refresh',
+        method: 'POST',
+        auth: null,
+        csrf: 'XMLHttpRequest',
+        credentials: 'include',
+      },
+      {
+        url: '/api/v1/auth/logout',
+        method: 'POST',
+        auth: 'Bearer renewed',
+        csrf: 'XMLHttpRequest',
+        credentials: 'include',
+      },
+    ]);
+  });
+
+  it('clears the session when a shared browser cookie belongs to a different account', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    accessTokenStore.set('expired', USER_ID);
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 })).mockResolvedValueOnce(
+      Response.json({
+        accessToken: 'other-account',
+        userId: 'ca731534-e4a7-48eb-b766-4df1bb021699',
+      }),
+    );
+
+    await expect(apiRequest('/private', z.unknown())).rejects.toMatchObject({
+      kind: 'invalid-response',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(accessTokenStore.get()).toBeNull();
+  });
+
+  it('does not replay a request under a new session when its 401 arrives late', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    accessTokenStore.set('previous-account');
+    let unauthorized = () => {};
+    fetchMock.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          unauthorized = () => resolve(new Response(null, { status: 401 }));
+        }),
+    );
+
+    const request = apiRequest('/private', z.unknown());
+    accessTokenStore.set('new-account');
+    unauthorized();
+
+    await expect(request).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(accessTokenStore.get()).toBe('new-account');
   });
 });

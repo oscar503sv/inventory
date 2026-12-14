@@ -68,7 +68,7 @@ try
             .AllowAnyMethod()
             .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType, RequireRefreshCookieHeaderAttribute.HeaderName,
                 CorrelationIdMiddleware.HeaderName)
-            .WithExposedHeaders(CorrelationIdMiddleware.HeaderName)));
+            .WithExposedHeaders(CorrelationIdMiddleware.HeaderName, HeaderNames.RetryAfter)));
     }
 
     // --- AuthN: JWT bearer ---
@@ -150,8 +150,8 @@ try
     // --- Swagger with JWT support ---
     builder.Services.AddSwaggerGen(options =>
     {
-        options.SwaggerDoc("v1", new OpenApiInfo { Title = "Inventory ERP API", Version = "v1" });
-        options.SwaggerDoc("v2", new OpenApiInfo { Title = "Inventory ERP paged queries", Version = "v2" });
+        options.SwaggerDoc("v1", new OpenApiInfo { Title = "Zorqen API", Version = "v1" });
+        options.SwaggerDoc("v2", new OpenApiInfo { Title = "Zorqen paged queries", Version = "v2" });
         options.DocInclusionPredicate((document, api) => (api.GroupName ?? "v1") == document);
         options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
         {
@@ -181,7 +181,7 @@ try
         app.UseSwagger();
         app.UseSwaggerUI(options =>
         {
-            options.SwaggerEndpoint("/swagger/v1/swagger.json", "Inventory ERP v1");
+            options.SwaggerEndpoint("/swagger/v1/swagger.json", "Zorqen v1");
             options.SwaggerEndpoint("/swagger/v2/swagger.json", "Paged inventory queries v2");
         });
     }

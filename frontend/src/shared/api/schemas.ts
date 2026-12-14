@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+export const accessTokenResponseSchema = z.object({
+  accessToken: z.string().min(1),
+  userId: z.uuid(),
+});
+
 /** `GET /api/v1/users/me` contract. Unknown permission codes are kept for forward compatibility. */
 export const currentUserSchema = z.object({
   id: z.uuid(),

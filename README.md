@@ -1,6 +1,6 @@
-# Inventory ERP
+# Zorqen
 
-Sistema de inventario para múltiples bodegas. Backend modular con destino .NET 10, SDK .NET 11 y PostgreSQL.
+Zorqen es un sistema de inventario para múltiples bodegas. Backend modular con destino .NET 10, SDK .NET 11 y PostgreSQL (`backend/`), y frontend con React, TypeScript y Vite (`frontend/`). Los proyectos y espacios de nombres internos `Inventory.*` corresponden al contexto de negocio de inventario y no cambian con el nombre del producto.
 
 ## Documentación
 
@@ -10,7 +10,7 @@ Sistema de inventario para múltiples bodegas. Backend modular con destino .NET 
 
 ## Estado del proyecto
 
-Backend (carpeta `backend/`) de la fase 1 completo y endurecido; el frontend (punto 5) cuenta con la base de la aplicación en `frontend/` (shell, i18n, tema y capa de datos) y la fase 2 (punto 6) sigue sin iniciar. Validación local del 2026-12-14 con `bash backend/scripts/validate.sh`: compilación Release con 0 advertencias y 0 errores, **391 pruebas aprobadas, 0 fallidas, 0 omitidas** (Domain 33, Authorization 7, Application 67, API/PostgreSQL 284). La ejecución en GitHub Actions no se ha comprobado desde aquí.
+Backend (carpeta `backend/`) de la fase 1 completo y endurecido. El frontend (punto 5) tiene la base (shell, tokens, i18n es/en, Motion, cliente de API) y el login con gestión de sesión; faltan las pantallas de negocio. La fase 2 (punto 6) sigue sin iniciar. Validación local del 2026-12-14: backend con `bash backend/scripts/validate.sh`, compilación Release con 0 advertencias y 0 errores y **417 pruebas aprobadas, 0 fallidas, 0 omitidas** (Domain 33, Authorization 7, Application 67, API/PostgreSQL 310); frontend con typecheck, lint, build y **49 pruebas aprobadas**. La ejecución en GitHub Actions se comprueba en cada PR. El seguimiento de tareas está en el proyecto Zorqen de Orbit (clave `ZRQN`).
 
 ### Seguimiento de las auditorías del 2026-11-14
 
@@ -97,7 +97,11 @@ npm run dev
 | `npm run preview` | Sirve localmente el build de `dist/` |
 | `npm run format` | Formatea con Prettier |
 
-Los textos de interfaz están en `src/features/*/locales` y `src/shared/locales`, con español por defecto e inglés disponible. Las claves están tipadas: `npm run typecheck` falla si una falta. Tema (claro, oscuro o sistema) e idioma se guardan en `localStorage`, y el tema se aplica antes del primer pintado. La barra lateral se filtra por permisos efectivos; hasta que exista el inicio de sesión, la aplicación arranca sin permisos y muestra el estado vacío. La sesión y la pantalla de acceso quedan para la siguiente entrega.
+Los textos de interfaz están en `src/features/*/locales` y `src/shared/locales`, con español por defecto e inglés disponible. Las claves están tipadas: `npm run typecheck` falla si una falta. Tema (claro, oscuro o sistema) e idioma se guardan en `localStorage`, y el tema se aplica antes del primer pintado. La última bodega elegida también se recuerda por ID y solo se aplica si sigue disponible para la cuenta.
+
+La aplicación restaura la sesión al arrancar mediante la cookie `HttpOnly`. El token de acceso permanece en memoria. Ante un `401` de una solicitud autenticada, las solicitudes concurrentes comparten una renovación y cada una reintenta una vez. En navegadores con Web Locks, las pestañas del mismo origen también turnan la rotación de la cookie. `logout` también se reintenta tras un `401` (renueva y vuelve a enviarlo) para que un token de acceso vencido no deje viva la sesión del servidor. Si la renovación falla, la aplicación borra la sesión y la caché de consultas. El cierre de sesión también limpia el estado local si falla la solicitud al servidor.
+
+Las rutas privadas redirigen a `/login?next=…` para recuperar la ruta, los parámetros y el fragmento tras iniciar sesión. Se admiten rutas relativas al mismo origen. Si el destino falta o no es válido, se abre la primera sección permitida. La API entrega los permisos efectivos en `GET /api/v1/users/me`; el menú lateral usa esos permisos y las rutas protegidas muestran un 403 localizado cuando falta autorización. Para consultar nombres en el selector de bodegas también se requiere `inventory.read`.
 
 El job `frontend` de `.github/workflows/validation.yml` ejecuta `npm ci`, typecheck, lint, test y build, separado del job del backend.
 

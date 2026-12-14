@@ -1,4 +1,4 @@
-# Requisitos del producto — Inventory ERP
+# Requisitos del producto — Zorqen
 
 Consolidación: 2026-11-12. Requisitos del documento original **PRD + ADR, versión 2.0**, antes almacenado en `docs/PRD.pdf`. Las decisiones técnicas se mantienen en [arquitectura.md](arquitectura.md); el estado de implementación, las fases y el orden de entregas están en [backlog.md](backlog.md).
 
