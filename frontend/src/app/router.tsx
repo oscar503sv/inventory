@@ -2,6 +2,11 @@ import { lazy, Suspense } from 'react';
 import type { RouteObject } from 'react-router-dom';
 
 import { WarehouseScopeProvider } from '@/features/administration/warehouses/WarehouseScopeProvider';
+import {
+  MOVEMENT_FORM_TYPES,
+  MOVEMENT_FORMS,
+  MOVEMENTS_PATH,
+} from '@/features/inventory/types/movement-form-routes';
 import { LOGIN_PATH } from '@/shared/auth/next-path';
 import { PageFallback } from '@/shared/components/page-fallback';
 import { AppShell } from '@/shared/layout/app-shell';
@@ -13,6 +18,7 @@ import { DefaultPage, RequirePermission, RequireSession } from './SessionRoutes'
 
 const LoginPage = lazy(() => import('@/features/auth/components/LoginPage'));
 const AccountPage = lazy(() => import('@/features/auth/components/AccountPage'));
+const MovementFormPage = lazy(() => import('@/features/inventory/pages/MovementFormPage'));
 const pagesByPath = {
   '/inventory/stock': lazy(() => import('@/features/inventory/pages/StockPage')),
   '/inventory/movements': lazy(() => import('@/features/inventory/pages/MovementsPage')),
@@ -60,6 +66,19 @@ export const appRoutes: RouteObject[] = [
             errorElement: <RouteErrorPage />,
             children: [
               { path: 'account', element: <AccountPage /> },
+              ...MOVEMENT_FORM_TYPES.map((kind) => ({
+                path: MOVEMENTS_PATH + '/' + MOVEMENT_FORMS[kind].slug,
+                element: (
+                  <RequirePermission
+                    item={{
+                      requiredPermission: MOVEMENT_FORMS[kind].permission,
+                      labelKey: `inventory.write.titles.${kind}`,
+                    }}
+                  >
+                    <MovementFormPage key={kind} kind={kind} />
+                  </RequirePermission>
+                ),
+              })),
               ...navigationSections.flatMap((section) =>
                 section.items.map((item) => {
                   if (!Object.hasOwn(pagesByPath, item.path))

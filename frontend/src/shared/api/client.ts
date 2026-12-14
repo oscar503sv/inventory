@@ -171,6 +171,14 @@ export async function apiRequest<T>(
   schema: ZodType<T>,
   options: RequestOptions = {},
 ): Promise<T> {
+  return (await apiRequestWithStatus(path, schema, options)).data;
+}
+
+export async function apiRequestWithStatus<T>(
+  path: string,
+  schema: ZodType<T>,
+  options: RequestOptions = {},
+): Promise<{ data: T; status: number }> {
   const response = await request(path, options);
 
   let payload: unknown;
@@ -185,7 +193,7 @@ export async function apiRequest<T>(
     throw new ApiError('invalid-response', response.status, null, { cause: parsed.error });
   }
 
-  return parsed.data;
+  return { data: parsed.data, status: response.status };
 }
 
 export async function apiRequestEmpty(path: string, options: RequestOptions = {}): Promise<void> {

@@ -105,6 +105,8 @@ Las rutas privadas redirigen a `/login?next=…` para recuperar la ruta, los par
 
 Las rutas de Operación incluyen existencias, movimientos (con detalle enlazable) y kardex. Los filtros y la paginación quedan en la URL. Las fechas de filtro abarcan días UTC completos y las tablas muestran las fechas en la zona horaria local. El kardex requiere producto y bodega, y conserva el saldo acumulado al cambiar de página. Las tablas usan TanStack Table con paginación del servidor y cargan sus pantallas bajo demanda.
 
+Desde **Movimientos → Nuevo movimiento** se pueden registrar entradas, salidas, transferencias y ajustes, según el permiso de cada tipo y las bodegas asignadas. Si el resultado de un envío es incierto, el formulario conserva el contenido y la clave de idempotencia durante el reintento. Al guardar o recuperar un movimiento ya registrado, se actualizan existencias, movimientos y kardex. Los ajustes registran la cantidad física contada y requieren confirmación.
+
 El job `frontend` de `.github/workflows/validation.yml` ejecuta `npm ci`, typecheck, lint, test y build, separado del job del backend.
 
 ## Contrato de movimientos e integridad

@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import type { Ref } from 'react';
 import { Check, ChevronsUpDown, X } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +14,14 @@ export interface PickerOption {
   label: string;
 }
 
-interface SearchPickerProps {
+export interface PickerFieldProps {
+  controlId?: string;
+  controlRef?: Ref<HTMLButtonElement>;
+  describedBy?: string;
+  isInvalid?: boolean;
+}
+
+interface SearchPickerProps extends PickerFieldProps {
   label: string;
   placeholder: string;
   value?: PickerOption;
@@ -32,6 +40,10 @@ interface SearchPickerProps {
 export function SearchPicker(props: SearchPickerProps) {
   const {
     label,
+    controlRef,
+    controlId,
+    isInvalid,
+    describedBy,
     placeholder,
     value,
     options,
@@ -81,6 +93,11 @@ export function SearchPicker(props: SearchPickerProps) {
         <Popover.Root open={isOpen} onOpenChange={handleOpen}>
           <Popover.Trigger asChild>
             <Button
+              ref={controlRef}
+              id={controlId}
+              type="button"
+              aria-invalid={isInvalid}
+              aria-describedby={describedBy}
               variant="outline"
               className="h-auto min-h-9 min-w-0 flex-1 justify-between py-1.5 text-left whitespace-normal"
               aria-labelledby={id + '-label ' + id + '-value'}

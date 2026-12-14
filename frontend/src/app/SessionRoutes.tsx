@@ -2,13 +2,15 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
 import { LOGIN_PATH, safeNextPath } from '@/shared/auth/next-path';
+import type { PermissionCode } from '@/shared/auth/permissions';
 import { usePermissions } from '@/shared/auth/permissions-provider';
 import { useSession } from '@/shared/auth/session-context';
 import { PageFallback } from '@/shared/components/page-fallback';
 import { usePageTitle } from '@/shared/components/use-page-title';
 import { filterNavigationByPermissions, navigationSections } from '@/shared/navigation/navigation';
 
-import type { NavigationItem } from '@/shared/navigation/navigation';
+import type { NavigationItemLabelKey } from '@/shared/navigation/navigation';
+import type { MovementType } from '@/features/inventory/api/inventory';
 
 import { ForbiddenPage } from './ForbiddenPage';
 
@@ -51,11 +53,16 @@ export function DefaultPage() {
   return firstPage ? <Navigate to={firstPage.path} replace /> : <ForbiddenPage />;
 }
 
+interface PagePermission {
+  requiredPermission: PermissionCode;
+  labelKey: NavigationItemLabelKey | `inventory.write.titles.${MovementType}`;
+}
+
 export function RequirePermission({
   item,
   children,
 }: {
-  item: NavigationItem;
+  item: PagePermission;
   children: React.ReactNode;
 }) {
   const permissions = usePermissions();
@@ -66,7 +73,7 @@ export function RequirePermission({
   );
 }
 
-function TitledPage({ item, children }: { item: NavigationItem; children: React.ReactNode }) {
+function TitledPage({ item, children }: { item: PagePermission; children: React.ReactNode }) {
   const { t } = useTranslation();
   usePageTitle(t(item.labelKey));
   return children;

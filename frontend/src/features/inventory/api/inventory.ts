@@ -30,7 +30,7 @@ const movementSchema = z.object({
 });
 
 const movementSummarySchema = movementSchema.extend({ lineCount: z.int().nonnegative() });
-const movementDetailSchema = movementSchema.extend({
+export const movementDetailSchema = movementSchema.extend({
   lines: z.array(z.object({ productId: inventoryId, quantity: z.number(), unitCost: z.number() })),
 });
 const kardexSchema = z.object({
@@ -65,7 +65,7 @@ function paged<T extends z.ZodType>(item: T) {
   });
 }
 
-function queryString(params: Record<string, string | number | undefined>) {
+function queryString(params: Record<string, string | number | boolean | undefined>) {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined) search.set(key, String(value));
@@ -118,9 +118,15 @@ export function getProduct(id: string, signal: AbortSignal) {
   return apiRequest('/api/v1/products/' + encodeURIComponent(id), productSchema, { signal });
 }
 
-export function getProducts(search: string, page: number, pageSize: number, signal: AbortSignal) {
+export function getProducts(
+  search: string,
+  page: number,
+  pageSize: number,
+  signal: AbortSignal,
+  isActive?: boolean,
+) {
   return apiRequest(
-    '/api/v1/products?' + queryString({ search: search || undefined, page, pageSize }),
+    '/api/v1/products?' + queryString({ search: search || undefined, page, pageSize, isActive }),
     paged(productSchema),
     { signal },
   );
