@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Inventory.API.Configuration;
 using Inventory.API.RateLimiting;
-using Inventory.Persistence.Seed;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -91,8 +90,8 @@ public sealed class AuthRateLimitTests(PostgresApiFixture fixture) : IClassFixtu
     {
         using var factory = Factory(ipLimit: 100, accountLimit: 1);
         using var client = factory.CreateClient();
-        using var login = await client.SendAsync(Login(DatabaseSeeder.DefaultAdminEmail, "192.0.2.10",
-            DatabaseSeeder.DefaultAdminPassword));
+        using var login = await client.SendAsync(Login(TestAdmin.Email, "192.0.2.10",
+            TestAdmin.Password));
         login.EnsureSuccessStatusCode();
         var auth = (await login.Content.ReadFromJsonAsync<AuthResultDto>())!;
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/refresh")

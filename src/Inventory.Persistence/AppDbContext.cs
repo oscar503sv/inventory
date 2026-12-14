@@ -112,13 +112,15 @@ public sealed class AppDbContext : DbContext, IApplicationDbContext
 
     public async Task ExecuteSessionUpdateAsync(Guid userId, Func<Task> operation, CancellationToken cancellationToken)
     {
-        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = Database.CurrentTransaction is null
+            ? await Database.BeginTransactionAsync(cancellationToken)
+            : null;
         await LockUserSessionsAsync(userId, cancellationToken);
         await operation();
-        await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
     }
 
-    // Serialize rotation and reuse revocation for every session of the same user.
+    // Session issuance and revocation must observe each other before committing.
     private Task LockUserSessionsAsync(Guid userId, CancellationToken cancellationToken)
         => Database.ExecuteSqlInterpolatedAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({userId.ToString()}, 0))", cancellationToken);

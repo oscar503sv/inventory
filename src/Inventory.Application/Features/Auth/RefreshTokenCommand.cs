@@ -45,7 +45,7 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
 
         var stored = await _db.RefreshTokens.AsNoTracking().FirstOrDefaultAsync(t => t.TokenHash == incomingHash, cancellationToken);
         if (stored is not null) await RejectReuseAsync(stored, now, cancellationToken);
-        if (stored is null || !stored.IsActive(now))
+        if (stored is null || !stored.IsActive(now) || now >= _refreshTokens.GetSessionExpiry(stored.SessionStartedAtUtc))
             throw new UnauthorizedException("Invalid or expired refresh token.");
 
         var user = await _db.Users
@@ -54,9 +54,8 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
         if (user is null || !user.IsActive)
             throw new UnauthorizedException("Invalid or expired refresh token.");
 
-        // Rotate the refresh token (PRD: refresh token rotation).
         var (token, tokenHash) = _refreshTokens.Generate();
-        var replacement = new RefreshToken(user.Id, tokenHash, now, _refreshTokens.GetRefreshTokenExpiry(now));
+        var replacement = new RefreshToken(user.Id, tokenHash, now, _refreshTokens.GetRefreshTokenExpiry(now), stored.SessionStartedAtUtc);
 
         var roleIds = user.Roles.Select(r => r.RoleId).ToList();
         var roleNames = await _db.Roles
@@ -64,7 +63,7 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             .Select(r => r.Name)
             .ToListAsync(cancellationToken);
 
-        var accessToken = _jwt.GenerateAccessToken(user.Id, user.Email, roleNames);
+        var accessToken = _jwt.GenerateAccessToken(user.Id, user.Email, user.SecurityStamp, roleNames);
         if (!await _db.TryRotateRefreshTokenAsync(stored.Id, replacement, now, cancellationToken))
         {
             var current = await _db.RefreshTokens.AsNoTracking().SingleAsync(t => t.Id == stored.Id, cancellationToken);
@@ -82,7 +81,10 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
 
         await _db.ExecuteSessionUpdateAsync(stored.UserId, async () =>
         {
-            await SessionRevocation.RevokeAsync(_db, stored.UserId, now, ct);
+            var user = await _db.Users.SingleOrDefaultAsync(u => u.Id == stored.UserId, ct);
+            if (user is null) return;
+
+            await SessionRevocation.RevokeAsync(_db, user, now, ct);
             _db.AuditLogs.Add(new AuditLog(stored.UserId, now, "Session", "RefreshTokenReuseDetected",
                 null, null, _currentUser.IpAddress, _currentUser.CorrelationId));
             await _db.SaveChangesAsync(ct);

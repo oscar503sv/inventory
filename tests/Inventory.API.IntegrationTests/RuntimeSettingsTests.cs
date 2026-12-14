@@ -9,15 +9,24 @@ namespace Inventory.API.IntegrationTests;
 public sealed class RuntimeSettingsTests
 {
     [Theory]
-    [InlineData("Production", false)]
-    [InlineData("Staging", false)]
-    [InlineData("Development", true)]
-    [InlineData("Testing", true)]
-    public void test_environment_defaults_only_initialize_development_and_testing(string name, bool initialize)
+    [InlineData("Production", false, null)]
+    [InlineData("Staging", false, null)]
+    [InlineData("Development", true, DatabaseSeeder.DefaultAdminEmail)]
+    [InlineData("Testing", true, null)]
+    public void test_environment_defaults_only_initialize_development_and_testing(
+        string name, bool initialize, string? adminEmail)
     {
         var settings = Load(Defaults(), name);
         Assert.Equal(initialize, settings.InitializeDatabase);
-        Assert.Equal(initialize ? DatabaseSeeder.DefaultAdminEmail : null, settings.Admin.Email);
+        Assert.Equal(adminEmail, settings.Admin.Email);
+    }
+
+    [Fact]
+    public void test_testing_requires_explicit_bootstrap_credentials()
+    {
+        var settings = Load(Defaults(), "Testing");
+        Assert.Null(settings.Admin.Email);
+        Assert.Null(settings.Admin.Password);
     }
 
     [Theory]

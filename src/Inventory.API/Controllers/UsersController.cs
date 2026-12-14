@@ -32,7 +32,8 @@ public sealed class UsersController : ApiControllerBase
 
     [HttpGet("{id:guid}/access")]
     [RequirePermission(Permissions.Users.Manage)]
-    public async Task<ActionResult<UpdateUserAccessCommand>> GetAccess(Guid id, CancellationToken ct)
+    [ProducesResponseType(typeof(UserAccessDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<UserAccessDto>> GetAccess(Guid id, CancellationToken ct)
         => Ok(await Sender.Send(new GetUserAccessQuery(id), ct));
 
     public sealed record AccessRequest(IReadOnlyList<Guid> RoleIds, IReadOnlyList<PermissionOverrideInput> Overrides,
@@ -58,8 +59,9 @@ public sealed class UsersController : ApiControllerBase
     [HttpPost]
     [RequirePermission(Permissions.Roles.Manage)]
     [RequirePermission(Permissions.Users.Manage)]
+    [ProducesResponseType(typeof(UserDto), StatusCodes.Status201Created)]
     public async Task<ActionResult<UserDto>> Create([FromBody] CreateUserCommand command, CancellationToken ct)
-        => Ok(await Sender.Send(command, ct));
+        => StatusCode(StatusCodes.Status201Created, await Sender.Send(command, ct));
 }
 
 [Authorize]

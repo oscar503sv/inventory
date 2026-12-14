@@ -8,7 +8,6 @@ using Inventory.Domain.Catalog;
 using Inventory.Domain.Identity;
 using Inventory.Domain.Warehouses;
 using Inventory.Persistence;
-using Inventory.Persistence.Seed;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -330,7 +329,7 @@ public sealed class InventoryIntegrityTests(PostgresApiFixture fixture) : IClass
         using var factory = fixture.Factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             services.AddSingleton<IDateTimeProvider, BackwardsClock>()));
         using var client = factory.CreateClient();
-        await Authenticate(client, DatabaseSeeder.DefaultAdminEmail);
+        await Authenticate(client, TestAdmin.Email);
         var entry = await Send(client, "entries", Entry(data, 100));
         var adjustment = await Send(client, "adjustments", Request("adjustments", data, Guid.NewGuid(), [new(data.Product, 50)]));
         var exit = await Send(client, "exits", Request("exits", data, Guid.NewGuid(), [new(data.Product, 10)]));
@@ -423,7 +422,7 @@ public sealed class InventoryIntegrityTests(PostgresApiFixture fixture) : IClass
     private async Task<HttpClient> Login(string? email = null)
     {
         var client = fixture.Factory.CreateClient();
-        await Authenticate(client, email ?? DatabaseSeeder.DefaultAdminEmail);
+        await Authenticate(client, email ?? TestAdmin.Email);
         return client;
     }
 
@@ -432,7 +431,7 @@ public sealed class InventoryIntegrityTests(PostgresApiFixture fixture) : IClass
         var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
         {
             email,
-            password = email == DatabaseSeeder.DefaultAdminEmail ? DatabaseSeeder.DefaultAdminPassword : Password
+            password = email == TestAdmin.Email ? TestAdmin.Password : Password
         });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var auth = (await response.Content.ReadFromJsonAsync<AuthResultDto>())!;

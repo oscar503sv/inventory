@@ -30,7 +30,8 @@ public sealed class InventoryApiTests(PostgresApiFixture fixture) : IClassFixtur
         Assert.Equal(Permissions.All.Count, await db.Permissions.CountAsync());
         Assert.Equal(RoleDefinitions.DefaultPermissions.Count, await db.Roles.CountAsync());
         var admin = await db.Users.Include(u => u.Roles).SingleAsync();
-        Assert.Equal(DatabaseSeeder.DefaultAdminEmail, admin.Email);
+        Assert.Equal(TestAdmin.Email, admin.Email);
+        Assert.False(await db.Users.AnyAsync(u => u.Email == DatabaseSeeder.DefaultAdminEmail));
         Assert.True(admin.IsActive);
         Assert.True(admin.HasAllWarehousesAccess);
         Assert.Single(admin.Roles);
@@ -45,7 +46,8 @@ public sealed class InventoryApiTests(PostgresApiFixture fixture) : IClassFixtur
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/products")).StatusCode);
         var auth = await Post<AuthResultDto>(client, "/api/v1/auth/login", new
         {
-            email = DatabaseSeeder.DefaultAdminEmail, password = DatabaseSeeder.DefaultAdminPassword
+            email = TestAdmin.Email,
+            password = TestAdmin.Password
         });
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
         var category = await Post<CategoryDto>(client, "/api/v1/categories", new { name = "Integration", description = "Test" });
@@ -53,22 +55,34 @@ public sealed class InventoryApiTests(PostgresApiFixture fixture) : IClassFixtur
         var unit = await Post<UnitOfMeasureDto>(client, "/api/v1/units-of-measure", new { code = "EA", name = "Each" });
         var product = await Post<ProductDto>(client, "/api/v1/products", new
         {
-            sku = "TEST-001", code = "T1", name = "Widget", description = "Integration",
-            categoryId = category.Id, brandId = brand.Id, unitOfMeasureId = unit.Id, minimumStock = 5
+            sku = "TEST-001",
+            code = "T1",
+            name = "Widget",
+            description = "Integration",
+            categoryId = category.Id,
+            brandId = brand.Id,
+            unitOfMeasureId = unit.Id,
+            minimumStock = 5
         });
         var source = await Post<WarehouseDto>(client, "/api/v1/warehouses", new { code = "SRC", name = "Source", address = "A" });
         var destination = await Post<WarehouseDto>(client, "/api/v1/warehouses", new { code = "DST", name = "Destination", address = "B" });
         var entry = await Post<MovementDto>(client, "/api/v1/inventory/entries", new
         {
-            idempotencyKey = Guid.NewGuid(), warehouseId = source.Id, lines = new[] { new { productId = product.Id, quantity = 100, unitCost = 2 } }
+            idempotencyKey = Guid.NewGuid(),
+            warehouseId = source.Id,
+            lines = new[] { new { productId = product.Id, quantity = 100, unitCost = 2 } }
         });
         var exit = await Post<MovementDto>(client, "/api/v1/inventory/exits", new
         {
-            idempotencyKey = Guid.NewGuid(), warehouseId = source.Id, lines = new[] { new { productId = product.Id, quantity = 30, unitCost = 2 } }
+            idempotencyKey = Guid.NewGuid(),
+            warehouseId = source.Id,
+            lines = new[] { new { productId = product.Id, quantity = 30, unitCost = 2 } }
         });
         var transfer = await Post<MovementDto>(client, "/api/v1/inventory/transfers", new
         {
-            idempotencyKey = Guid.NewGuid(), sourceWarehouseId = source.Id, destinationWarehouseId = destination.Id,
+            idempotencyKey = Guid.NewGuid(),
+            sourceWarehouseId = source.Id,
+            destinationWarehouseId = destination.Id,
             lines = new[] { new { productId = product.Id, quantity = 20, unitCost = 2 } }
         });
 

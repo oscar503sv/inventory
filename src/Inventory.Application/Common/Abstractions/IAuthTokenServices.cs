@@ -3,7 +3,7 @@ namespace Inventory.Application.Common.Abstractions;
 /// <summary>Issues signed JWT access tokens (PRD: JWT Access Tokens).</summary>
 public interface IJwtTokenGenerator
 {
-    string GenerateAccessToken(Guid userId, string email, IEnumerable<string> roles);
+    string GenerateAccessToken(Guid userId, string email, Guid securityStamp, IEnumerable<string> roles);
     DateTime GetAccessTokenExpiry(DateTime issuedAtUtc);
 }
 
@@ -14,4 +14,5 @@ public interface IRefreshTokenService
     (string Token, string TokenHash) Generate();
     string Hash(string token);
     DateTime GetRefreshTokenExpiry(DateTime issuedAtUtc);
+    DateTime GetSessionExpiry(DateTime sessionStartedAtUtc);
 }

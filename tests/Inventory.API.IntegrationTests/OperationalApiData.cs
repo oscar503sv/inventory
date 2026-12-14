@@ -7,7 +7,6 @@ using Inventory.Domain.Catalog;
 using Inventory.Domain.Identity;
 using Inventory.Domain.Warehouses;
 using Inventory.Persistence;
-using Inventory.Persistence.Seed;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -65,8 +64,8 @@ internal sealed class OperationalApiData(WebApplicationFactory<Program> factory)
         var client = factory.CreateClient();
         using var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
         {
-            email = user?.Email ?? DatabaseSeeder.DefaultAdminEmail,
-            password = user is null ? DatabaseSeeder.DefaultAdminPassword : UserPassword
+            email = user?.Email ?? TestAdmin.Email,
+            password = user is null ? TestAdmin.Password : UserPassword
         });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var auth = (await response.Content.ReadFromJsonAsync<AuthResultDto>())!;

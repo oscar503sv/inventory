@@ -78,7 +78,7 @@ Las consultas paginadas de stock y kardex están en `/api/v2/inventory/{stock,ka
 - Usuarios: creación, listado, edición, activación/desactivación y administración de roles, excepciones y alcances disponibles; véase el punto 3.
 - Auditoría: escritura con propiedades permitidas, asignaciones y alcances; consulta paginada protegida por `audit.read`, con filtros por actor, entidad, acción y fechas.
 - Reservas: `ReservedQuantity` y operaciones Reserve/Release en el dominio, sin casos de uso ni endpoints.
-- Sesiones: logout y revocación administrativa de refresh tokens disponibles. Los JWT conservan su vencimiento y verifican usuario activo y permisos actuales; sin blacklist en Redis.
+- Sesiones: logout y revocación administrativa de refresh tokens disponibles. Los JWT llevan un sello de sesión que se rota al revocar, de modo que logout, revocación administrativa y desactivación los invalidan; verifican usuario activo y permisos actuales, sin blacklist en Redis. Las sesiones tienen un límite absoluto (`Jwt__SessionMaxDays`).
 - `/health` comprueba el proceso; `/ready` comprueba PostgreSQL y migraciones, con respuesta `503` cuando la base no está preparada.
 - Redis y RabbitMQ están provisionados en Docker, pero no integrados funcionalmente. El despachador de eventos registra mensajes en el proceso.
 - `Shared.Events` es un espacio reservado para la fase 3.
@@ -186,7 +186,7 @@ La revisión inicial identificó consultas de stock y kardex sin comprobación d
 - Referencias de roles, permisos y bodegas validadas antes de modificar datos; validación compartida con creación. Datos inválidos devuelven `400`, referencias inexistentes `404` y correos duplicados `409`. La administración de accesos y creación exigen `users.manage` y `roles.manage`.
 - Consulta de accesos administrativos, catálogo paginado de permisos y `GET /users/me` con permisos efectivos mediante el motor compartido. Roles, Allow/Deny y alcances se aplican a solicitudes con JWT ya emitidos.
 - `POST /auth/logout` revoca todos los refresh tokens del usuario autenticado; `DELETE /users/{id}/sessions` permite revocación administrativa. Desactivar revoca refresh tokens y bloquea los JWT en cada autenticación. Reactivar no restaura refresh tokens revocados.
-- Política explícita y contratos documentados en el [README](../README.md#administración-de-usuarios-y-sesiones-punto-3): los JWT siguen vigentes hasta expirar para usuarios activos, incluso después de logout; vuelven a aceptarse al reactivar si aún no vencieron. No se implementa blacklist.
+- Política explícita y contratos documentados en el [README](../README.md#administración-de-usuarios-y-sesiones-punto-3): esta política fue reemplazada el 2026-12-14: logout, revocación y desactivación invalidan los JWT emitidos mediante un sello de sesión, y reactivar no los restaura. Véase la «Política de sesiones» del README.
 - Pruebas HTTP/PostgreSQL para edición, errores de perfil, asignación y retirada de roles, modificación y retirada de excepciones, alcances individuales/globales, aplicación inmediata de permisos, rechazo de referencias inexistentes, rotación, logout, revocación administrativa, desactivación/reactivación y tokens vencidos. Las bases de pruebas siguen siendo aisladas.
 
 ### Refuerzo de delegación de accesos — OZK-46 (2026-11-14)

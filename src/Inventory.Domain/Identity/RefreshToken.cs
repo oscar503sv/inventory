@@ -11,6 +11,7 @@ public sealed class RefreshToken : Entity
     public string TokenHash { get; private set; } = null!;
     public DateTime ExpiresAtUtc { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
+    public DateTime SessionStartedAtUtc { get; private set; }
     public DateTime? RevokedAtUtc { get; private set; }
     public string? ReplacedByTokenHash { get; private set; }
 
@@ -18,7 +19,8 @@ public sealed class RefreshToken : Entity
 
     private RefreshToken() { }
 
-    public RefreshToken(Guid userId, string tokenHash, DateTime createdAtUtc, DateTime expiresAtUtc)
+    public RefreshToken(Guid userId, string tokenHash, DateTime createdAtUtc, DateTime expiresAtUtc,
+        DateTime? sessionStartedAtUtc = null)
     {
         if (string.IsNullOrWhiteSpace(tokenHash))
             throw new DomainException("Refresh token hash is required.");
@@ -28,6 +30,7 @@ public sealed class RefreshToken : Entity
         UserId = userId;
         TokenHash = tokenHash;
         CreatedAtUtc = createdAtUtc;
+        SessionStartedAtUtc = sessionStartedAtUtc ?? createdAtUtc;
         ExpiresAtUtc = expiresAtUtc;
     }
 

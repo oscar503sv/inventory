@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Inventory.Domain.Inventory;
 using Inventory.Persistence;
-using Inventory.Persistence.Seed;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -28,7 +27,7 @@ public sealed class KardexQueryPlanTests(PostgresApiFixture fixture) : IClassFix
         using var client = await helper.LoginAsync();
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var actor = await db.Users.Where(u => u.Email == DatabaseSeeder.DefaultAdminEmail).Select(u => u.Id).SingleAsync();
+        var actor = await db.Users.Where(u => u.Email == TestAdmin.Email).Select(u => u.Id).SingleAsync();
         var prefix = Guid.NewGuid().ToString("N")[..8];
         var timestamp = DateTime.UtcNow;
         for (var i = 0; i < 500; i++)

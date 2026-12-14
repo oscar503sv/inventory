@@ -7,6 +7,7 @@ using Inventory.Domain.Identity;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Shared.Authorization;
+using Shared.Contracts.Identity;
 
 namespace Inventory.Application.Features.Users;
 
@@ -45,13 +46,20 @@ public sealed class UpdateUserHandler(IApplicationDbContext db, IDateTimeProvide
             if (await db.Users.AnyAsync(u => u.Id != user.Id && u.Email == email, ct))
                 throw new ConflictException("Email is already in use.");
             user.UpdateProfile(email, request.UserName, request.FullName);
-            if (request.IsActive) user.Activate();
+            if (request.IsActive)
+            {
+                user.Activate();
+                await db.SaveChangesAsync(ct);
+            }
             else
             {
-                user.Deactivate();
-                await SessionRevocation.RevokeAsync(db, user.Id, clock.UtcNow, ct);
+                await db.ExecuteSessionUpdateAsync(user.Id, async () =>
+                {
+                    user.Deactivate();
+                    await SessionRevocation.RevokeAsync(db, user, clock.UtcNow, ct);
+                    await db.SaveChangesAsync(ct);
+                }, ct);
             }
-            await db.SaveChangesAsync(ct);
         }, ct);
     }
 }
@@ -144,20 +152,19 @@ public sealed class UpdateUserAccessHandler(IApplicationDbContext db, ICurrentUs
     }
 }
 
-public sealed record GetUserAccessQuery(Guid UserId) : IRequest<UpdateUserAccessCommand>;
-public sealed class GetUserAccessHandler(IApplicationDbContext db) : IRequestHandler<GetUserAccessQuery, UpdateUserAccessCommand>
+public sealed record GetUserAccessQuery(Guid UserId) : IRequest<UserAccessDto>;
+public sealed class GetUserAccessHandler(IApplicationDbContext db) : IRequestHandler<GetUserAccessQuery, UserAccessDto>
 {
-    public async Task<UpdateUserAccessCommand> Handle(GetUserAccessQuery request, CancellationToken ct)
+    public async Task<UserAccessDto> Handle(GetUserAccessQuery request, CancellationToken ct)
     {
         var user = await db.Users.AsNoTracking().Include(u => u.Roles).Include(u => u.Overrides).Include(u => u.Scopes)
             .SingleOrDefaultAsync(u => u.Id == request.UserId, ct) ?? throw NotFoundException.For("User", request.UserId);
         return new(user.Id, user.Roles.Select(r => r.RoleId).ToArray(),
-            user.Overrides.Select(o => new PermissionOverrideInput(o.PermissionId, o.OverrideType)).ToArray(),
+            user.Overrides.Select(o => new UserAccessOverrideDto(o.PermissionId, (int)o.OverrideType)).ToArray(),
             user.HasAllWarehousesAccess, user.Scopes.Select(s => s.WarehouseId).ToArray());
     }
 }
 
-public sealed record PermissionCatalogItem(Guid Id, string Code, string Description);
 public sealed record GetPermissionCatalogQuery(int Offset = 0, int Limit = 100) : IRequest<IReadOnlyList<PermissionCatalogItem>>;
 public sealed class GetPermissionCatalogHandler(IApplicationDbContext db)
     : IRequestHandler<GetPermissionCatalogQuery, IReadOnlyList<PermissionCatalogItem>>

@@ -17,6 +17,7 @@ public sealed class User : AggregateRoot
     public string UserName { get; private set; } = null!;
     public string FullName { get; private set; } = null!;
     public string PasswordHash { get; private set; } = null!;
+    public Guid SecurityStamp { get; private set; }
     public bool IsActive { get; private set; }
 
     /// <summary>When true, the user is authorized on every warehouse and <see cref="Scopes"/> is empty.</summary>
@@ -49,6 +50,7 @@ public sealed class User : AggregateRoot
             FullName = fullName?.Trim() ?? string.Empty,
             PasswordHash = passwordHash,
             IsActive = true,
+            SecurityStamp = Guid.NewGuid(),
             HasAllWarehousesAccess = hasAllWarehousesAccess
         };
 
@@ -72,6 +74,7 @@ public sealed class User : AggregateRoot
         var existing = _overrides.SingleOrDefault(o => o.PermissionId == permissionId);
         if (existing is not null)
         {
+            if (existing.OverrideType == overrideType) return;
             existing.ChangeType(overrideType);
             Raise(new PermissionChangedDomainEvent(Id));
             return;
@@ -91,6 +94,7 @@ public sealed class User : AggregateRoot
 
     public void GrantAllWarehousesAccess()
     {
+        if (HasAllWarehousesAccess && _scopes.Count == 0) return;
         HasAllWarehousesAccess = true;
         _scopes.Clear();
         Raise(new PermissionChangedDomainEvent(Id));
@@ -98,24 +102,25 @@ public sealed class User : AggregateRoot
 
     public void RemoveRole(Guid roleId)
     {
-        _roles.RemoveAll(r => r.RoleId == roleId);
-        Raise(new PermissionChangedDomainEvent(Id));
+        if (_roles.RemoveAll(r => r.RoleId == roleId) > 0)
+            Raise(new PermissionChangedDomainEvent(Id));
     }
 
     public void RemoveOverride(Guid permissionId)
     {
-        _overrides.RemoveAll(o => o.PermissionId == permissionId);
-        Raise(new PermissionChangedDomainEvent(Id));
+        if (_overrides.RemoveAll(o => o.PermissionId == permissionId) > 0)
+            Raise(new PermissionChangedDomainEvent(Id));
     }
 
     public void RevokeWarehouseScope(Guid warehouseId)
     {
-        _scopes.RemoveAll(s => s.WarehouseId == warehouseId);
-        Raise(new PermissionChangedDomainEvent(Id));
+        if (_scopes.RemoveAll(s => s.WarehouseId == warehouseId) > 0)
+            Raise(new PermissionChangedDomainEvent(Id));
     }
 
     public void RevokeAllWarehousesAccess()
     {
+        if (!HasAllWarehousesAccess) return;
         HasAllWarehousesAccess = false;
         Raise(new PermissionChangedDomainEvent(Id));
     }
@@ -136,6 +141,8 @@ public sealed class User : AggregateRoot
 
         PasswordHash = newPasswordHash;
     }
+
+    public void RotateSecurityStamp() => SecurityStamp = Guid.NewGuid();
 
     public void Deactivate() => IsActive = false;
     public void Activate() => IsActive = true;

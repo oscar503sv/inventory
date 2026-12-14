@@ -5,7 +5,6 @@ using Inventory.API.Authentication;
 using Inventory.Domain.Audit;
 using Inventory.Domain.Identity;
 using Inventory.Persistence;
-using Inventory.Persistence.Seed;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -85,7 +84,7 @@ public sealed class AuditQueryTests(PostgresApiFixture fixture) : IClassFixture<
         using var scope = fixture.Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var role = await db.Roles.SingleAsync(r => r.Name == RoleDefinitions.Viewer);
-        var actor = await db.Users.SingleAsync(u => u.Email == DatabaseSeeder.DefaultAdminEmail);
+        var actor = await db.Users.SingleAsync(u => u.Email == TestAdmin.Email);
         var correlation = Guid.NewGuid().ToString();
         admin.DefaultRequestHeaders.Add("X-Correlation-Id", correlation);
         using var response = await admin.PostAsJsonAsync("/api/v1/users", new
