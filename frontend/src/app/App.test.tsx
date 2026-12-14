@@ -166,7 +166,7 @@ describe('App session', () => {
     expect(storageWrites.mock.calls.flat().join(' ')).not.toContain(ACCESS_TOKEN);
     expect(Object.values(window.localStorage)).not.toContain(ACCESS_TOKEN);
     expect(Object.values(window.sessionStorage)).not.toContain(ACCESS_TOKEN);
-    expect(document.title).toBe('Kardex · Inventory ERP');
+    expect(document.title).toBe('Kardex · Zorqen');
   });
 
   it('rejects an external next destination and opens the first permitted section', async () => {
@@ -251,7 +251,7 @@ describe('App session', () => {
       'Enter a valid email address.',
     );
     expect(document.documentElement.lang).toBe('en');
-    expect(document.title).toBe('Sign in · Inventory ERP');
+    expect(document.title).toBe('Sign in · Zorqen');
   });
 
   it('redirects to login with the current destination when a refresh fails', async () => {

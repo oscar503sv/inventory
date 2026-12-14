@@ -10,7 +10,7 @@ afterEach(async () => {
   window.localStorage.clear();
   document.documentElement.className = '';
   document.documentElement.lang = 'es';
-  document.title = 'Inventory ERP';
+  document.title = 'Zorqen';
 });
 
 Object.defineProperty(window, 'matchMedia', {

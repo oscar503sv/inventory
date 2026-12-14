@@ -1,4 +1,4 @@
-# Arquitectura — Inventory ERP
+# Arquitectura — Zorqen
 
 Consolidación: 2026-11-12. Este documento reúne la arquitectura y las cinco decisiones aceptadas anteriormente en `docs/ADR/`, conservando sus identificadores y su contenido. Los requisitos funcionales están en [producto.md](producto.md); el estado real y la planificación están en [backlog.md](backlog.md).
 

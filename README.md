@@ -1,6 +1,6 @@
-# Inventory ERP
+# Zorqen
 
-Sistema de inventario para múltiples bodegas. Backend modular con destino .NET 10, SDK .NET 11 y PostgreSQL.
+Zorqen es un sistema de inventario para múltiples bodegas. Backend modular con destino .NET 10, SDK .NET 11 y PostgreSQL (`backend/`), y frontend con React, TypeScript y Vite (`frontend/`). Los proyectos y espacios de nombres internos `Inventory.*` corresponden al contexto de negocio de inventario y no cambian con el nombre del producto.
 
 ## Documentación
 
@@ -10,7 +10,7 @@ Sistema de inventario para múltiples bodegas. Backend modular con destino .NET 
 
 ## Estado del proyecto
 
-Backend (carpeta `backend/`) de la fase 1 completo y endurecido; el frontend (punto 5) cuenta con la base de la aplicación en `frontend/` (shell, i18n, tema y capa de datos) y la fase 2 (punto 6) sigue sin iniciar. Validación local del 2026-12-14 con `bash backend/scripts/validate.sh`: compilación Release con 0 advertencias y 0 errores, **391 pruebas aprobadas, 0 fallidas, 0 omitidas** (Domain 33, Authorization 7, Application 67, API/PostgreSQL 284). La ejecución en GitHub Actions no se ha comprobado desde aquí.
+Backend (carpeta `backend/`) de la fase 1 completo y endurecido. El frontend (punto 5) tiene la base (shell, tokens, i18n es/en, Motion, cliente de API) y el login con gestión de sesión; faltan las pantallas de negocio. La fase 2 (punto 6) sigue sin iniciar. Validación local del 2026-12-14: backend con `bash backend/scripts/validate.sh`, compilación Release con 0 advertencias y 0 errores y **417 pruebas aprobadas, 0 fallidas, 0 omitidas** (Domain 33, Authorization 7, Application 67, API/PostgreSQL 310); frontend con typecheck, lint, build y **49 pruebas aprobadas**. La ejecución en GitHub Actions se comprueba en cada PR. El seguimiento de tareas está en el proyecto Zorqen de Orbit (clave `ZRQN`).
 
 ### Seguimiento de las auditorías del 2026-11-14
 

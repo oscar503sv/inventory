@@ -1,4 +1,4 @@
-# Estado y backlog — Inventory ERP
+# Estado y backlog — Zorqen
 
 Fecha de planificación: 2026-11-12.
 
