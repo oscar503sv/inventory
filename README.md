@@ -10,7 +10,7 @@ Sistema de inventario para múltiples bodegas. Backend modular con destino .NET 
 
 ## Estado del proyecto
 
-Backend (carpeta `backend/`) de la fase 1 completo y endurecido; el frontend (punto 5) y la fase 2 (punto 6) siguen sin iniciar. Validación local del 2026-12-14 con `bash backend/scripts/validate.sh`: compilación Release con 0 advertencias y 0 errores, **391 pruebas aprobadas, 0 fallidas, 0 omitidas** (Domain 33, Authorization 7, Application 67, API/PostgreSQL 284). La ejecución en GitHub Actions no se ha comprobado desde aquí.
+Backend (carpeta `backend/`) de la fase 1 completo y endurecido; el frontend (punto 5) cuenta con la base de la aplicación en `frontend/` (shell, i18n, tema y capa de datos) y la fase 2 (punto 6) sigue sin iniciar. Validación local del 2026-12-14 con `bash backend/scripts/validate.sh`: compilación Release con 0 advertencias y 0 errores, **391 pruebas aprobadas, 0 fallidas, 0 omitidas** (Domain 33, Authorization 7, Application 67, API/PostgreSQL 284). La ejecución en GitHub Actions no se ha comprobado desde aquí.
 
 ### Seguimiento de las auditorías del 2026-11-14
 
@@ -73,6 +73,33 @@ dotnet test tests/Inventory.Domain.Tests
 dotnet test tests/Inventory.Authorization.Tests
 dotnet test tests/Inventory.Application.Tests
 ```
+
+## Frontend
+
+La aplicación vive en `frontend/` (React 19, TypeScript estricto, Vite, Tailwind CSS 4, shadcn/ui con Radix y Lucide, TanStack Query y React Router). Requiere Node 22 o superior.
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env # opcional; los valores públicos pueden quedar vacíos
+npm run dev
+```
+
+`npm run dev` publica la aplicación en `http://localhost:5173` y reenvía `/api` a `http://localhost:5092`, de modo que las cookies de sesión son del mismo origen. Para apuntar a otra API, definir `VITE_API_BASE_URL`; vacío significa mismo origen. Las variables `VITE_*` son públicas y nunca contienen secretos.
+
+| Comando | Uso |
+|---|---|
+| `npm run dev` | Servidor de desarrollo con proxy hacia la API |
+| `npm run build` | Typecheck y build de producción en `dist/` |
+| `npm run typecheck` | TypeScript sin emitir archivos |
+| `npm run lint` | ESLint (typescript-eslint, react-hooks, jsx-a11y) |
+| `npm run test` | Vitest + Testing Library |
+| `npm run preview` | Sirve localmente el build de `dist/` |
+| `npm run format` | Formatea con Prettier |
+
+Los textos de interfaz están en `src/features/*/locales` y `src/shared/locales`, con español por defecto e inglés disponible. Las claves están tipadas: `npm run typecheck` falla si una falta. Tema (claro, oscuro o sistema) e idioma se guardan en `localStorage`, y el tema se aplica antes del primer pintado. La barra lateral se filtra por permisos efectivos; hasta que exista el inicio de sesión, la aplicación arranca sin permisos y muestra el estado vacío. La sesión y la pantalla de acceso quedan para la siguiente entrega.
+
+El job `frontend` de `.github/workflows/validation.yml` ejecuta `npm ci`, typecheck, lint, test y build, separado del job del backend.
 
 ## Contrato de movimientos e integridad
 

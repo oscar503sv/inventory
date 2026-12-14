@@ -1,0 +1,29 @@
+import type { ProblemDetails } from './problem-details';
+
+export type ApiErrorKind = 'http' | 'network' | 'invalid-response';
+
+/**
+ * Transport-level failure. The backend `detail` is kept for diagnostics but never rendered:
+ * the UI resolves a localized message from `kind`/`status` instead.
+ */
+export class ApiError extends Error {
+  readonly kind: ApiErrorKind;
+  readonly status: number | null;
+  readonly problem: ProblemDetails | null;
+
+  constructor(
+    kind: ApiErrorKind,
+    status: number | null,
+    problem: ProblemDetails | null,
+    options?: { cause?: unknown },
+  ) {
+    super(
+      status === null ? 'API request failed' : `API request failed with status ${status}`,
+      options,
+    );
+    this.name = 'ApiError';
+    this.kind = kind;
+    this.status = status;
+    this.problem = problem;
+  }
+}

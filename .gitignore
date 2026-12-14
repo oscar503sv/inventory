@@ -16,9 +16,10 @@ audit/
 .idea/
 .vscode/
 
-# Node / Frontend (future)
+# Node / Frontend
 node_modules/
 dist/
+*.tsbuildinfo
 .env
 .env.local
 *.local

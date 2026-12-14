@@ -1,0 +1,16 @@
+{
+  "catalog": {
+    "products": {
+      "title": "Products",
+      "description": "Product catalog with SKU, unit of measure and status."
+    },
+    "categories": {
+      "title": "Categories",
+      "description": "Product grouping for filters and reports."
+    },
+    "units": {
+      "title": "Units of measure",
+      "description": "Units used by inventory quantities and costs."
+    }
+  }
+}

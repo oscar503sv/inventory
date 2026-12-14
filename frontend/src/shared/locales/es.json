@@ -1,0 +1,85 @@
+{
+  "common": {
+    "appName": "Inventory ERP",
+    "skipToContent": "Saltar al contenido",
+    "loading": "Cargando…",
+    "close": "Cerrar",
+    "language": "Idioma",
+    "pendingTitle": "Sección en preparación",
+    "pendingDescription": "La base de la aplicación está lista. Las pantallas de esta sección llegarán en la siguiente entrega.",
+    "backToHome": "Volver al inicio",
+    "retry": "Reintentar"
+  },
+  "nav": {
+    "primary": "Navegación principal",
+    "breadcrumb": "Ruta de navegación",
+    "openMenu": "Abrir menú de navegación",
+    "mobileTitle": "Navegación",
+    "mobileDescription": "Secciones disponibles según tus permisos.",
+    "collapse": "Contraer barra lateral",
+    "expand": "Expandir barra lateral",
+    "empty": "No tienes secciones disponibles con tus permisos actuales.",
+    "sections": {
+      "operation": "Operación",
+      "catalog": "Catálogo",
+      "administration": "Administración"
+    },
+    "items": {
+      "stock": "Existencias",
+      "movements": "Movimientos",
+      "kardex": "Kardex",
+      "products": "Productos",
+      "categories": "Categorías",
+      "units": "Unidades",
+      "users": "Usuarios",
+      "warehouses": "Bodegas",
+      "audit": "Auditoría"
+    }
+  },
+  "theme": {
+    "toggle": "Cambiar tema",
+    "current": "Tema actual: {{mode}}",
+    "modes": {
+      "light": "claro",
+      "dark": "oscuro",
+      "system": "sistema"
+    }
+  },
+  "warehouse": {
+    "placeholder": "Todas las bodegas",
+    "pending": "El selector de bodega estará disponible al iniciar sesión."
+  },
+  "account": {
+    "menu": "Menú de cuenta",
+    "title": "Cuenta",
+    "signedOut": "Sin sesión iniciada",
+    "profile": "Perfil",
+    "signOut": "Cerrar sesión"
+  },
+  "errors": {
+    "network": "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
+    "invalidResponse": "El servidor devolvió una respuesta inesperada.",
+    "unknown": "Ocurrió un error inesperado. Inténtalo de nuevo.",
+    "status": {
+      "badRequest": "La solicitud no es válida. Revisa los datos enviados.",
+      "unauthorized": "Tu sesión no es válida o ha caducado. Inicia sesión de nuevo.",
+      "forbidden": "No tienes permisos para realizar esta acción.",
+      "notFound": "El recurso solicitado no existe.",
+      "conflict": "La operación entra en conflicto con datos existentes. Recarga e inténtalo de nuevo.",
+      "unprocessable": "La operación no cumple una regla del inventario.",
+      "tooManyRequests": "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
+      "serverError": "El servidor no pudo completar la operación. Inténtalo más tarde."
+    }
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "description": "La dirección solicitada no existe o se ha movido.",
+    "action": "Volver al inicio"
+  },
+  "errorBoundary": {
+    "title": "No se pudo mostrar esta página",
+    "description": "Ocurrió un error inesperado. Recarga la página o vuelve al inicio.",
+    "reload": "Recargar",
+    "home": "Ir al inicio"
+  }
+}
