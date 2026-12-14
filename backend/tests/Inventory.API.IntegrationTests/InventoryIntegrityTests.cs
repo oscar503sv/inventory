@@ -108,9 +108,10 @@ public sealed class InventoryIntegrityTests(PostgresApiFixture fixture) : IClass
     {
         var email = await CreateUser(null, false, true, false);
         using var client = await Login(email);
-        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password = Password });
+        using var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password = Password });
         var auth = (await login.Content.ReadFromJsonAsync<AuthResultDto>())!;
-        var refresh = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = auth.RefreshToken });
+        var refreshToken = RefreshCookieHeaders.Token(login);
+        using var refresh = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken });
         Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
         using var scope = fixture.Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -131,7 +132,7 @@ public sealed class InventoryIntegrityTests(PostgresApiFixture fixture) : IClass
                 Assert.DoesNotContain(newHash, json);
                 Assert.DoesNotContain(Password, json);
                 Assert.DoesNotContain(auth.AccessToken, json);
-                Assert.DoesNotContain(auth.RefreshToken, json);
+                Assert.DoesNotContain(refreshToken, json);
                 foreach (var property in JsonDocument.Parse(json).RootElement.EnumerateObject())
                     Assert.DoesNotMatch("(?i)password|hash|token|secret", property.Name);
             }

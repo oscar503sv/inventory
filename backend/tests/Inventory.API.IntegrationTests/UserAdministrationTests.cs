@@ -6,6 +6,7 @@ using Inventory.Application.Features.Auth;
 using Inventory.Domain.Common;
 using Inventory.Domain.Identity.Events;
 using Inventory.Persistence;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Contracts.Identity;
@@ -18,10 +19,10 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
 {
     private const string Password = "Users#123456";
 
-    private async Task<(HttpClient Client, AuthResultDto Auth)> Login(string? email = null)
+    private async Task<(HttpClient Client, (string AccessToken, string RefreshToken) Auth)> Login(string? email = null)
     {
-        var client = fixture.Factory.CreateClient();
-        var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
+        var client = fixture.Factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        using var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
         {
             email = email ?? TestAdmin.Email,
             password = email is null ? TestAdmin.Password : Password
@@ -29,7 +30,7 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
         response.EnsureSuccessStatusCode();
         var auth = (await response.Content.ReadFromJsonAsync<AuthResultDto>())!;
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
-        return (client, auth);
+        return (client, (auth.AccessToken, RefreshCookieHeaders.Token(response)));
     }
 
     [Fact]
@@ -45,16 +46,16 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
         {
             var success = Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
             Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Unauthorized);
-            var rotated = (await success.Content.ReadFromJsonAsync<AuthResultDto>())!;
+            var rotatedToken = RefreshCookieHeaders.Token(success);
             using var scope = fixture.Factory.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var tokens = scope.ServiceProvider.GetRequiredService<Inventory.Application.Common.Abstractions.IRefreshTokenService>();
             var original = await db.RefreshTokens.SingleAsync(t => t.TokenHash == tokens.Hash(auth.RefreshToken));
             Assert.NotNull(original.RevokedAtUtc);
-            Assert.Equal(tokens.Hash(rotated.RefreshToken), original.ReplacedByTokenHash);
+            Assert.Equal(tokens.Hash(rotatedToken), original.ReplacedByTokenHash);
             Assert.Single(await db.RefreshTokens.Where(t => t.TokenHash == original.ReplacedByTokenHash
                 && t.RevokedAtUtc != null).ToListAsync());
-            using var next = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { rotated.RefreshToken });
+            using var next = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = rotatedToken });
             Assert.Equal(HttpStatusCode.Unauthorized, next.StatusCode);
         }
         finally
@@ -83,7 +84,7 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
         {
             var successor = (await refresh.Content.ReadFromJsonAsync<AuthResultDto>())!;
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", successor.AccessToken);
-            using var retry = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { successor.RefreshToken });
+            using var retry = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = RefreshCookieHeaders.Token(refresh) });
             Assert.Equal(HttpStatusCode.Unauthorized, retry.StatusCode);
         }
         else
@@ -105,22 +106,22 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
         using var clientLifetime = client;
         var (other, otherAuth) = await Login(user.Email);
         using var otherLifetime = other;
-        using var rotation = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { original.RefreshToken });
+        using var rotation = await RefreshCookieHeaders.RefreshAsync(client, original.RefreshToken);
         rotation.EnsureSuccessStatusCode();
         var successor = (await rotation.Content.ReadFromJsonAsync<AuthResultDto>())!;
         other.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", successor.AccessToken);
         Assert.Equal(HttpStatusCode.OK, (await other.GetAsync("/api/v1/users/me")).StatusCode);
         var correlation = Guid.NewGuid().ToString();
         client.DefaultRequestHeaders.Add("X-Correlation-Id", correlation);
-        using var replay = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { original.RefreshToken });
+        using var replay = await RefreshCookieHeaders.RefreshAsync(client, original.RefreshToken);
         Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
-        using var successorAttempt = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { successor.RefreshToken });
-        using var otherAttempt = await other.PostAsJsonAsync("/api/v1/auth/refresh", new { otherAuth.RefreshToken });
+        using var successorAttempt = await RefreshCookieHeaders.RefreshAsync(client, RefreshCookieHeaders.Token(rotation));
+        using var otherAttempt = await RefreshCookieHeaders.RefreshAsync(other, otherAuth.RefreshToken);
         Assert.Equal(HttpStatusCode.Unauthorized, successorAttempt.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, otherAttempt.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/users/me")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await other.GetAsync("/api/v1/users/me")).StatusCode);
-        using var unaffected = await admin.PostAsJsonAsync("/api/v1/auth/refresh", new { adminAuth.RefreshToken });
+        using var unaffected = await RefreshCookieHeaders.RefreshAsync(admin, adminAuth.RefreshToken);
         Assert.Equal(HttpStatusCode.OK, unaffected.StatusCode);
 
         using var scope = fixture.Factory.Services.CreateScope();
@@ -130,7 +131,7 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
         Assert.Equal(correlation, audit.CorrelationId);
         Assert.Null(audit.OldValues);
         Assert.Null(audit.NewValues);
-        using var repeated = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { original.RefreshToken });
+        using var repeated = await RefreshCookieHeaders.RefreshAsync(client, original.RefreshToken);
         Assert.Equal(HttpStatusCode.Unauthorized, repeated.StatusCode);
     }
 
@@ -224,20 +225,22 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
         var user = await Create(admin);
         var (client, auth) = await Login(user.Email);
         using var lifetime = client;
-        var rotatedResponse = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { auth.RefreshToken });
+        using var rotatedResponse = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { auth.RefreshToken });
         rotatedResponse.EnsureSuccessStatusCode();
         var rotated = (await rotatedResponse.Content.ReadFromJsonAsync<AuthResultDto>())!;
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", rotated.AccessToken);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/users/me")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync("/api/v1/auth/logout", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/v1/auth/refresh", new { rotated.RefreshToken })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = RefreshCookieHeaders.Token(rotatedResponse) })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/users/me")).StatusCode);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/users/me")).StatusCode);
         var (other, session) = await Login(user.Email);
         using var otherLifetime = other;
         Assert.Equal(HttpStatusCode.OK, (await other.GetAsync("/api/v1/users/me")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/v1/users/{user.Id}/sessions")).StatusCode);
+        using var revocation = await admin.DeleteAsync($"/api/v1/users/{user.Id}/sessions");
+        Assert.Equal(HttpStatusCode.NoContent, revocation.StatusCode);
+        Assert.False(revocation.Headers.Contains("Set-Cookie"));
         Assert.Equal(HttpStatusCode.Unauthorized, (await other.GetAsync("/api/v1/users/me")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await other.PostAsJsonAsync("/api/v1/auth/refresh", new { session.RefreshToken })).StatusCode);
 
