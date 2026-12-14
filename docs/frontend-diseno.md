@@ -13,7 +13,7 @@ Decisiones de diseño aprobadas el 2026-12-14. Complementan el stack de [arquite
 
 - **Tailwind CSS + shadcn/ui** (Radix) como única estrategia de estilos; iconos Lucide. Sin mezclar CSS Modules ni styled-components.
 - Tokens como variables CSS en `:root` y `.dark`, mapeadas a la configuración de Tailwind. Nada de colores, radios o espacios sueltos en componentes.
-- Sin librería de animación: transiciones CSS con opacidad y `transform`, 120–280 ms, y `prefers-reduced-motion` las desactiva.
+- Animación con **Motion** (paquete `motion`, antes Framer Motion) para dar una experiencia premium: se justifica por las transiciones de salida, de layout y de lista que CSS no resuelve bien. Se usa `LazyMotion` con componentes `m` para mantener el peso bajo y se comprueba el tamaño del bundle antes de añadirlo. Lo simple (hover, foco, pulsación) sigue en CSS.
 
 ## Tokens iniciales (a validar contra contraste)
 
@@ -28,6 +28,24 @@ Decisiones de diseño aprobadas el 2026-12-14. Complementan el stack de [arquite
 | `--accent` | `#2563eb` | `#3b82f6` |
 
 Estados semánticos: éxito (verde), advertencia/stock bajo (ámbar), error (rojo) e información (azul), siempre con icono o texto además del color. Radios 6/10/14 px, ritmo de 8 px, tipografía Inter o la del sistema (13–15 px en tablas, 14–16 px general, títulos 20–28 px). El modo oscuro se verifica por separado, no es una inversión.
+
+## Movimiento y retroalimentación
+
+El movimiento aclara estados y relaciones; nunca retrasa una tarea ni decora sin motivo.
+
+| Interacción | Duración | Comportamiento |
+|---|---|---|
+| Hover, foco, pulsación | 120–180 ms | Cambio de color, borde y sombra; pulsación con escala 0,98–0,99 |
+| Menús y popovers | 150–220 ms | Opacidad y desplazamiento corto desde su disparador |
+| Diálogos y cajones | 180–280 ms | Entrada y salida con opacidad y `transform`; el foco nunca queda atrapado durante la salida |
+| Cambio de ruta | 200–350 ms | Transición suave del contenido, sin bloquear la navegación |
+| Listas y tablas | 150–250 ms | Filas nuevas o eliminadas aparecen y salen con suavidad; esqueletos de carga con el mismo layout para evitar saltos |
+| Confirmaciones | 200–400 ms | Toast con entrada/salida, marca de éxito animada tras registrar un movimiento, error con vibración mínima en el campo |
+
+- Curva de entrada `cubic-bezier(.2,.8,.2,1)`; salidas más sobrias. Solo se animan `opacity` y `transform`, nunca propiedades de layout pesadas en tablas grandes.
+- Sin animaciones de entrada en cada elemento al cargar, sin rebotes ni brillos. Los controles críticos nunca esperan a una animación.
+- `prefers-reduced-motion` reduce o elimina el movimiento no esencial (se conserva el cambio de estado, sin desplazamientos), de forma global mediante `MotionConfig`.
+- Las duraciones y curvas son tokens (`--duration-fast/normal/slow`, `--ease-standard`) compartidos por CSS y Motion.
 
 ## Estructura de pantalla
 
