@@ -1,11 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using Inventory.Application.Common.Abstractions;
+using Inventory.Application.Features.Auth;
 using Inventory.Domain.Identity;
 using Inventory.Infrastructure.Security;
 using Inventory.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Inventory.API.IntegrationTests;
@@ -61,14 +65,37 @@ public sealed class LoginSecurityTests(PostgresApiFixture fixture) : IClassFixtu
     [Fact]
     public void Dummy_hash_is_valid_and_has_the_current_password_cost()
     {
-        var hasher = new BcryptPasswordHasher();
+        var hasher = new BcryptPasswordHasher(new RecordingLogger<BcryptPasswordHasher>());
         Assert.True(hasher.Verify("non-authenticating-placeholder", hasher.DummyHash));
         Assert.Equal(hasher.Hash(Password)[..7], hasher.DummyHash[..7]);
     }
 
+    [Fact]
+    public async Task Failed_login_logs_pseudonymized_account_and_client_ip_without_credentials()
+    {
+        var logger = new RecordingLogger<LoginCommandHandler>();
+        using var factory = fixture.Factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddSingleton<ILogger<LoginCommandHandler>>(logger)));
+        using var client = factory.CreateClient();
+        var email = $"Missing-{Guid.NewGuid():N}@Security.Test";
+        const string password = "WrongPassword#123";
+
+        using var response = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        var expected = Convert.ToHexString(SHA256.HashData(
+            Encoding.UTF8.GetBytes(email.Trim().ToLowerInvariant())));
+        Assert.Equal(expected, entry.Properties!["AccountHash"]);
+        Assert.True(entry.Properties.ContainsKey("ClientIp"));
+        Assert.DoesNotContain(email, entry.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(password, entry.Message);
+    }
+
     private sealed class ObservedPasswordHasher : IPasswordHasher
     {
-        private readonly BcryptPasswordHasher _inner = new();
+        private readonly BcryptPasswordHasher _inner = new(new RecordingLogger<BcryptPasswordHasher>());
         public List<(string Password, string Hash)> Verifications { get; } = [];
         public string DummyHash => _inner.DummyHash;
         public string Hash(string password) => _inner.Hash(password);

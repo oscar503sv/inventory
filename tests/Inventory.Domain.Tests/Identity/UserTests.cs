@@ -74,4 +74,71 @@ public class UserTests
 
         user.Scopes.Should().BeEmpty();
     }
+
+    [Fact]
+    public void Idempotent_access_operations_do_not_raise_permission_events()
+    {
+        var user = Create();
+        var roleId = Guid.NewGuid();
+        var permissionId = Guid.NewGuid();
+        var warehouseId = Guid.NewGuid();
+        user.AssignRole(roleId);
+        user.SetOverride(permissionId, OverrideType.Allow);
+        user.GrantWarehouseScope(warehouseId);
+        user.ClearDomainEvents();
+
+        user.AssignRole(roleId);
+        user.SetOverride(permissionId, OverrideType.Allow);
+        user.GrantWarehouseScope(warehouseId);
+        user.RemoveRole(Guid.NewGuid());
+        user.RemoveOverride(Guid.NewGuid());
+        user.RevokeWarehouseScope(Guid.NewGuid());
+
+        user.GrantAllWarehousesAccess();
+        user.ClearDomainEvents();
+        user.GrantAllWarehousesAccess();
+        user.RevokeAllWarehousesAccess();
+        user.ClearDomainEvents();
+        user.RevokeAllWarehousesAccess();
+
+        user.DomainEvents.OfType<PermissionChangedDomainEvent>().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Real_access_changes_raise_permission_events()
+    {
+        var user = Create();
+        var permissionId = Guid.NewGuid();
+        var warehouseId = Guid.NewGuid();
+        user.ClearDomainEvents();
+
+        user.SetOverride(permissionId, OverrideType.Allow);
+        user.SetOverride(permissionId, OverrideType.Deny);
+        user.GrantWarehouseScope(warehouseId);
+        user.RevokeWarehouseScope(warehouseId);
+        user.GrantAllWarehousesAccess();
+        user.RevokeAllWarehousesAccess();
+        user.AssignRole(Guid.NewGuid());
+        user.RemoveRole(user.Roles.Single().RoleId);
+        user.SetOverride(permissionId, OverrideType.Allow);
+        user.RemoveOverride(permissionId);
+
+        user.DomainEvents.OfType<PermissionChangedDomainEvent>().Should().HaveCount(10);
+    }
+
+    [Fact]
+    public void Removing_missing_assignments_keeps_state_and_events_unchanged()
+    {
+        var user = Create();
+        user.ClearDomainEvents();
+
+        user.RemoveRole(Guid.NewGuid());
+        user.RemoveOverride(Guid.NewGuid());
+        user.RevokeWarehouseScope(Guid.NewGuid());
+
+        user.Roles.Should().BeEmpty();
+        user.Overrides.Should().BeEmpty();
+        user.Scopes.Should().BeEmpty();
+        user.DomainEvents.Should().BeEmpty();
+    }
 }

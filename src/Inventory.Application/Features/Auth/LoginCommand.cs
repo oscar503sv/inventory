@@ -1,10 +1,12 @@
 using FluentValidation;
 using Inventory.Application.Common.Abstractions;
 using Inventory.Application.Common.Exceptions;
+using Inventory.Application.Common.Security;
 using Inventory.Application.Common.Validation;
 using Inventory.Domain.Identity;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Shared.Contracts.Identity;
 
 namespace Inventory.Application.Features.Auth;
@@ -27,19 +29,25 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, AuthResu
     private readonly IJwtTokenGenerator _jwt;
     private readonly IRefreshTokenService _refreshTokens;
     private readonly IDateTimeProvider _clock;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILogger<LoginCommandHandler> _logger;
 
     public LoginCommandHandler(
         IApplicationDbContext db,
         IPasswordHasher passwordHasher,
         IJwtTokenGenerator jwt,
         IRefreshTokenService refreshTokens,
-        IDateTimeProvider clock)
+        IDateTimeProvider clock,
+        ICurrentUser currentUser,
+        ILogger<LoginCommandHandler> logger)
     {
         _db = db;
         _passwordHasher = passwordHasher;
         _jwt = jwt;
         _refreshTokens = refreshTokens;
         _clock = clock;
+        _currentUser = currentUser;
+        _logger = logger;
     }
 
     public async Task<AuthResultDto> Handle(LoginCommand request, CancellationToken cancellationToken)
@@ -51,7 +59,11 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, AuthResu
 
         var isPasswordValid = _passwordHasher.Verify(request.Password, user?.PasswordHash ?? _passwordHasher.DummyHash);
         if (user is null || !user.IsActive || !isPasswordValid)
+        {
+            _logger.LogWarning("Failed login for account {AccountHash} from {ClientIp}",
+                AccountPseudonymizer.Pseudonymize(email), _currentUser.IpAddress ?? "unknown");
             throw new UnauthorizedException("Invalid credentials.");
+        }
 
         var roleIds = user.Roles.Select(r => r.RoleId).ToList();
         var roleNames = await _db.Roles

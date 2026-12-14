@@ -1,8 +1,7 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading.RateLimiting;
 using Inventory.API.Middleware;
+using Inventory.Application.Common.Security;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Inventory.API.RateLimiting;
@@ -19,11 +18,7 @@ public sealed class AuthRateLimits : IDisposable
     }
 
     public RateLimitLease AcquireAccount(string email)
-    {
-        var normalized = email.Trim().ToLowerInvariant();
-        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
-        return _accounts.AttemptAcquire(key);
-    }
+        => _accounts.AttemptAcquire(AccountPseudonymizer.Pseudonymize(email));
 
     public static FixedWindowRateLimiterOptions Window(int permits, int seconds) => new()
     {

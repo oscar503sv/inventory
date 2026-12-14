@@ -7,7 +7,6 @@ using Inventory.Domain.Common;
 using Inventory.Domain.Identity;
 using Inventory.Domain.Identity.Events;
 using Inventory.Persistence;
-using Inventory.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -70,10 +69,10 @@ public sealed class AdministratorProtectionTests
         await fixture.InitializeAsync();
         try
         {
-            using var admin = await LoginAsync(fixture, DatabaseSeeder.DefaultAdminEmail, DatabaseSeeder.DefaultAdminPassword);
+            using var admin = await LoginAsync(fixture, TestAdmin.Email, TestAdmin.Password);
             using var scope = fixture.Factory.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var user = await db.Users.AsNoTracking().SingleAsync(u => u.Email == DatabaseSeeder.DefaultAdminEmail);
+            var user = await db.Users.AsNoTracking().SingleAsync(u => u.Email == TestAdmin.Email);
             var path = $"/api/v1/users/{user.Id}";
             Assert.Equal(HttpStatusCode.Forbidden, (await admin.PutAsJsonAsync(path,
                 new { user.Email, user.UserName, user.FullName, isActive = false })).StatusCode);
@@ -96,7 +95,7 @@ public sealed class AdministratorProtectionTests
         await fixture.InitializeAsync();
         try
         {
-            using var seed = await LoginAsync(fixture, DatabaseSeeder.DefaultAdminEmail, DatabaseSeeder.DefaultAdminPassword);
+            using var seed = await LoginAsync(fixture, TestAdmin.Email, TestAdmin.Password);
             var administrator = (await seed.GetFromJsonAsync<RoleDto[]>("/api/v1/roles"))!
                 .Single(r => r.Name == RoleDefinitions.Administrator).Id;
             var inactive = await CreateAsync(seed);
@@ -109,7 +108,7 @@ public sealed class AdministratorProtectionTests
             using var caller = await LoginAsync(fixture, actor.Email, Password);
             using var scope = fixture.Factory.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var target = await db.Users.AsNoTracking().SingleAsync(u => u.Email == DatabaseSeeder.DefaultAdminEmail);
+            var target = await db.Users.AsNoTracking().SingleAsync(u => u.Email == TestAdmin.Email);
             var auditBefore = await db.AuditLogs.CountAsync();
             var tokensBefore = await db.RefreshTokens.CountAsync(t => t.UserId == target.Id && t.RevokedAtUtc != null);
             var profile = await caller.PutAsJsonAsync($"/api/v1/users/{target.Id}",
@@ -140,7 +139,7 @@ public sealed class AdministratorProtectionTests
         await fixture.InitializeAsync();
         try
         {
-            using var seed = await LoginAsync(fixture, DatabaseSeeder.DefaultAdminEmail, DatabaseSeeder.DefaultAdminPassword);
+            using var seed = await LoginAsync(fixture, TestAdmin.Email, TestAdmin.Password);
             var actor = await CreateAsync(seed);
             var permissions = (await seed.GetFromJsonAsync<PermissionCatalogItem[]>("/api/v1/permissions?limit=100"))!;
             var manage = permissions.Where(p => p.Code is Permissions.Users.Manage or Permissions.Roles.Manage)
@@ -149,7 +148,7 @@ public sealed class AdministratorProtectionTests
             using var caller = await LoginAsync(fixture, actor.Email, Password);
             using var scope = fixture.Factory.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var target = await db.Users.AsNoTracking().SingleAsync(u => u.Email == DatabaseSeeder.DefaultAdminEmail);
+            var target = await db.Users.AsNoTracking().SingleAsync(u => u.Email == TestAdmin.Email);
             var path = $"/api/v1/users/{target.Id}";
             Assert.Equal(HttpStatusCode.Forbidden, (await caller.PutAsJsonAsync(path,
                 new { target.Email, target.UserName, fullName = "Blocked", isActive = true })).StatusCode);
@@ -181,7 +180,7 @@ public sealed class AdministratorProtectionTests
         await fixture.InitializeAsync();
         try
         {
-            using var seed = await LoginAsync(fixture, DatabaseSeeder.DefaultAdminEmail, DatabaseSeeder.DefaultAdminPassword);
+            using var seed = await LoginAsync(fixture, TestAdmin.Email, TestAdmin.Password);
             var actor = await CreateAsync(seed);
             var permissions = (await seed.GetFromJsonAsync<PermissionCatalogItem[]>("/api/v1/permissions?limit=100"))!;
             var allIds = permissions.Select(p => p.Id).ToArray();
@@ -269,7 +268,7 @@ public sealed class AdministratorProtectionTests
         await fixture.InitializeAsync();
         try
         {
-            using var seed = await LoginAsync(fixture, DatabaseSeeder.DefaultAdminEmail, DatabaseSeeder.DefaultAdminPassword);
+            using var seed = await LoginAsync(fixture, TestAdmin.Email, TestAdmin.Password);
             var roles = (await seed.GetFromJsonAsync<RoleDto[]>("/api/v1/roles"))!;
             var administrator = roles.Single(r => r.Name == RoleDefinitions.Administrator).Id;
             var first = await CreateAsync(seed);
@@ -283,7 +282,7 @@ public sealed class AdministratorProtectionTests
 
             using var scope = fixture.Factory.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var seedUser = await db.Users.SingleAsync(u => u.Email == DatabaseSeeder.DefaultAdminEmail);
+            var seedUser = await db.Users.SingleAsync(u => u.Email == TestAdmin.Email);
             Assert.Equal(HttpStatusCode.NoContent, (await caller.PutAsJsonAsync($"/api/v1/users/{seedUser.Id}",
                 new { seedUser.Email, seedUser.UserName, seedUser.FullName, isActive = false })).StatusCode);
 
@@ -320,7 +319,7 @@ public sealed class AdministratorProtectionTests
         await fixture.InitializeAsync();
         try
         {
-            using var seed = await LoginAsync(fixture, DatabaseSeeder.DefaultAdminEmail, DatabaseSeeder.DefaultAdminPassword);
+            using var seed = await LoginAsync(fixture, TestAdmin.Email, TestAdmin.Password);
             var administrator = (await seed.GetFromJsonAsync<RoleDto[]>("/api/v1/roles"))!
                 .Single(r => r.Name == RoleDefinitions.Administrator).Id;
             var actor = await CreateAsync(seed);

@@ -47,7 +47,7 @@ public sealed record RuntimeSettings(string Postgres, JwtOptions Jwt, bool Initi
     {
         var email = config["BootstrapAdmin:Email"];
         var password = config["BootstrapAdmin:Password"];
-        if (email is null && password is null && (environment.IsDevelopment() || environment.IsEnvironment("Testing")))
+        if (email is null && password is null && environment.IsDevelopment())
             return new AdminSeedSettings(DatabaseSeeder.DefaultAdminEmail, DatabaseSeeder.DefaultAdminPassword);
         if (email is null && password is null) return new AdminSeedSettings();
         if (string.IsNullOrWhiteSpace(email) || !email.Contains('@') || string.IsNullOrWhiteSpace(password)

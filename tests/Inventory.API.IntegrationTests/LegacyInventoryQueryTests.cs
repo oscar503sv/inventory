@@ -5,7 +5,6 @@ using Inventory.Application.Common.Abstractions;
 using Inventory.Domain.Catalog;
 using Inventory.Domain.Inventory;
 using Inventory.Persistence;
-using Inventory.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Contracts.Common;
@@ -24,7 +23,7 @@ public sealed class LegacyInventoryQueryTests(PostgresApiFixture fixture) : ICla
         using var client = await helper.LoginAsync();
         using var scope = fixture.Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var actor = await db.Users.Where(user => user.Email == DatabaseSeeder.DefaultAdminEmail).Select(user => user.Id).SingleAsync();
+        var actor = await db.Users.Where(user => user.Email == TestAdmin.Email).Select(user => user.Id).SingleAsync();
         var prefix = Guid.NewGuid().ToString("N")[..8];
         for (var i = 0; i < 205; i++)
         {

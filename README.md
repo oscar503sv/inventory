@@ -37,9 +37,9 @@ dotnet run --project src/Inventory.API --launch-profile http
 
 La clave JWT privada es obligatoria y debe configurarse en `Jwt__SigningKey`; los valores vacíos o `CHANGE_ME` impiden el arranque. No existe una clave compartida de respaldo en appsettings.
 
-La configuración local usa `localhost:5432`, el usuario `ozkar` y la base `inventario_erp`. Las credenciales se guardan en `.env`, excluido de Git. En este entorno ya está configurado con las credenciales proporcionadas. `init-db.sh` crea la base si no existe y aplica migraciones y datos iniciales sin levantar el servidor HTTP. Es idempotente y no elimina datos existentes. En Development y Testing el arranque también migra y siembra; una falla detiene el inicio y devuelve un código de error. En Staging y Production la inicialización automática está desactivada por defecto.
+La configuración local usa `localhost:5432`, el usuario `ozkar` y la base `inventario_erp`. Las credenciales se guardan en `.env`, excluido de Git. En este entorno ya está configurado con las credenciales proporcionadas. `init-db.sh` crea la base si no existe y aplica migraciones y datos iniciales sin levantar el servidor HTTP. Es idempotente y no elimina datos existentes. En Development y Testing el arranque también migra y siembra roles y permisos; el administrador inicial solo se crea en Development o cuando se proporcionan `BootstrapAdmin__*` explícitos. Una falla detiene el inicio y devuelve un código de error. En Staging y Production la inicialización automática está desactivada por defecto.
 
-La API se publica en `http://localhost:5092` y Swagger en `/swagger`. Administrador inicial de desarrollo: `admin@inventory.local` / `Admin#12345`, con acceso a todas las bodegas.
+La API se publica en `http://localhost:5092` y Swagger en `/swagger`. Solo Development crea el administrador local `admin@inventory.local` / `Admin#12345`, con acceso a todas las bodegas.
 
 La cadena `ConnectionStrings__Postgres` configura tanto la API como `dotnet ef`. La factoría de diseño también admite `POSTGRES_CONNECTION` por compatibilidad. Para migrar manualmente con la herramienta EF instalada:
 
@@ -152,7 +152,7 @@ Los errores de las consultas, los rechazos de autorización y readiness usan `ap
 | Ambiente | Inicialización al arrancar | Administrador inicial | Swagger |
 |---|---|---|---|
 | Development | Sí | Administrador local documentado, salvo configuración explícita | Sí |
-| Testing | Sí | Administrador de prueba; la suite genera su propia clave JWT | No |
+| Testing | Sí | Sin administrador por defecto; la suite pasa credenciales explícitas por ambiente y genera su propia clave JWT | No |
 | Staging / Production | No | Solo si se proporcionan credenciales privadas explícitas al inicializar | No |
 
 `appsettings.json` conserva configuración común sin contraseñas ni clave JWT; los archivos de ambiente definen los comportamientos de inicialización. Las variables de entorno tienen precedencia. Se validan al arrancar conexión PostgreSQL, emisor y audiencia JWT, clave de firma de al menos 32 bytes, duración del acceso (1–60 minutos), refresh (1–30 días) y la pareja opcional de credenciales iniciales. `Database__InitializeOnStartup` permite configurar explícitamente la inicialización; `--migrate-only` la ejecuta de forma deliberada y termina sin abrir HTTP.
@@ -168,7 +168,7 @@ dotnet run --project src/Inventory.API --no-launch-profile -- --migrate-only
 dotnet run --project src/Inventory.API --no-launch-profile
 ```
 
-Sin esa pareja de credenciales, Production/Staging no crean un administrador de contraseña conocida. La inicialización no cambia contraseñas ni roles de usuarios existentes. Mantener la misma clave JWT privada entre reinicios y entre instancias. `.env` solo sirve para desarrollo y sigue excluido de Git; `.env.example` documenta las variables nuevas. Redis y RabbitMQ no son dependencias activas en esta entrega.
+Sin esa pareja de credenciales, Testing, Production y Staging no crean un administrador de contraseña conocida. La suite de integración define sus propias credenciales `BootstrapAdmin__*` al arrancar el host de pruebas. La inicialización no cambia contraseñas ni roles de usuarios existentes. Mantener la misma clave JWT privada entre reinicios y entre instancias. `.env` solo sirve para desarrollo y sigue excluido de Git; `.env.example` documenta las variables nuevas. Redis y RabbitMQ no son dependencias activas en esta entrega.
 
 - `/health`: liveness pública; devuelve `200 Healthy` sin consultar PostgreSQL.
 - `/ready`: readiness pública; comprueba conexión y migraciones pendientes con un presupuesto de 3 segundos. Devuelve `200` cuando la base está preparada y `503 ProblemDetails` cuando no lo está, sin publicar detalles internos de conexión. También funciona al iniciar con inicialización automática desactivada y PostgreSQL caído.

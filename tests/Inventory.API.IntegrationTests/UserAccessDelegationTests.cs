@@ -198,7 +198,7 @@ public sealed class UserAccessDelegationTests(PostgresApiFixture fixture) : ICla
         using var client = await data.LoginAsync(caller);
         using var allowed = await client.PostAsJsonAsync("/api/v1/users",
             Create($"delegate-{Guid.NewGuid():N}@test.local", [], false, [warehouses.Source]));
-        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
         var target = (await allowed.Content.ReadFromJsonAsync<UserDto>())!;
         using var updated = await client.PutAsJsonAsync($"/api/v1/users/{target.Id}/access",
             Access([], [Override(refs.Read, OverrideType.Allow), Override(refs.Create, OverrideType.Deny)],
@@ -216,7 +216,7 @@ public sealed class UserAccessDelegationTests(PostgresApiFixture fixture) : ICla
         using var globalClient = await data.LoginAsync(globalCaller);
         using var created = await globalClient.PostAsJsonAsync("/api/v1/users",
             Create($"delegate-{Guid.NewGuid():N}@test.local", [refs.Viewer], true));
-        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var target = (await created.Content.ReadFromJsonAsync<UserDto>())!;
         using var roleUpdate = await globalClient.PutAsJsonAsync($"/api/v1/users/{target.Id}/access",
             Access([refs.Viewer], [Override(refs.Create, OverrideType.Deny)], true));

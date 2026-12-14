@@ -52,7 +52,7 @@ public sealed class IdentityInputBoundaryTests(PostgresApiFixture fixture) : ICl
         var password = encoding == "ascii" ? new string('p', 72) : new string('é', 36);
         var command = Create(email) with { Password = password, UserName = new string('u', 128), FullName = new string('n', 256) };
         using var response = await admin.PostAsJsonAsync("/api/v1/users", command);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var user = (await response.Content.ReadFromJsonAsync<UserDto>())!;
         using var anonymous = fixture.Factory.CreateClient();
         using var login = await anonymous.PostAsJsonAsync("/api/v1/auth/login", new { email, password });

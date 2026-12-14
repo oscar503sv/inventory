@@ -3,6 +3,7 @@ using Inventory.Application.Common.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Shared.Authorization;
+using Shared.Contracts.Identity;
 
 namespace Inventory.Application.Features.Auth;
 
@@ -28,8 +29,6 @@ public sealed class RevokeSessionsHandler(IApplicationDbContext db, ICurrentUser
     }
 }
 
-public sealed record CurrentUserDto(Guid Id, string Email, string UserName, string FullName,
-    IReadOnlyList<string> Permissions, bool HasAllWarehousesAccess, IReadOnlyList<Guid> WarehouseIds);
 public sealed record GetCurrentUserQuery : IRequest<CurrentUserDto>;
 public sealed class GetCurrentUserHandler(IApplicationDbContext db, ICurrentUser currentUser, IUserAuthorizationProvider provider)
     : IRequestHandler<GetCurrentUserQuery, CurrentUserDto>

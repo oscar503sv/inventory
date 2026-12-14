@@ -1,9 +1,10 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Inventory.Application.Common.Abstractions;
 using Inventory.Application.Features.Auth;
-using Inventory.Application.Features.Users;
-using Inventory.Persistence.Seed;
+using Inventory.Domain.Common;
+using Inventory.Domain.Identity.Events;
 using Inventory.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,8 +23,8 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
         var client = fixture.Factory.CreateClient();
         var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
         {
-            email = email ?? DatabaseSeeder.DefaultAdminEmail,
-            password = email is null ? DatabaseSeeder.DefaultAdminPassword : Password
+            email = email ?? TestAdmin.Email,
+            password = email is null ? TestAdmin.Password : Password
         });
         response.EnsureSuccessStatusCode();
         var auth = (await response.Content.ReadFromJsonAsync<AuthResultDto>())!;
@@ -240,9 +241,9 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
             warehouseIds = new[] { warehouse.Id }
         };
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync(path, access)).StatusCode);
-        Assert.Equal(new[] { warehouse.Id }, (await admin.GetFromJsonAsync<UpdateUserAccessCommand>(path))!.WarehouseIds);
+        Assert.Equal(new[] { warehouse.Id }, (await admin.GetFromJsonAsync<UserAccessDto>(path))!.WarehouseIds);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync(path, access with { warehouseIds = Array.Empty<Guid>() })).StatusCode);
-        Assert.Empty((await admin.GetFromJsonAsync<UpdateUserAccessCommand>(path))!.WarehouseIds);
+        Assert.Empty((await admin.GetFromJsonAsync<UserAccessDto>(path))!.WarehouseIds);
         var invalid = new
         {
             roleIds = Array.Empty<Guid>(),
@@ -262,7 +263,7 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
         var body = new { email = "invalid", userName = "user", fullName = "Test", isActive = true };
         var path = $"/api/v1/users/{user.Id}";
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(path, body)).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync(path, body with { email = DatabaseSeeder.DefaultAdminEmail })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync(path, body with { email = TestAdmin.Email })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.PutAsJsonAsync($"/api/v1/users/{Guid.NewGuid()}", body with { email = user.Email })).StatusCode);
     }
 
@@ -321,9 +322,86 @@ public sealed class UserAdministrationTests(PostgresApiFixture fixture) : IClass
             warehouseIds = kind == "warehouses" ? new[] { Guid.NewGuid() } : Array.Empty<Guid>()
         });
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        var access = (await admin.GetFromJsonAsync<UpdateUserAccessCommand>($"/api/v1/users/{user.Id}/access"))!;
+        var access = (await admin.GetFromJsonAsync<UserAccessDto>($"/api/v1/users/{user.Id}/access"))!;
         Assert.Empty(access.RoleIds);
         Assert.Empty(access.Overrides);
         Assert.Empty(access.WarehouseIds);
+    }
+
+    [Fact]
+    public async Task Idempotent_access_replacement_emits_no_permission_events()
+    {
+        var dispatcher = new RecordingDispatcher();
+        using var factory = fixture.Factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddSingleton<IDomainEventDispatcher>(dispatcher)));
+        using var admin = factory.CreateClient();
+        var login = await admin.PostAsJsonAsync("/api/v1/auth/login",
+            new { email = TestAdmin.Email, password = TestAdmin.Password });
+        login.EnsureSuccessStatusCode();
+        var auth = (await login.Content.ReadFromJsonAsync<AuthResultDto>())!;
+        admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        using var create = await admin.PostAsJsonAsync("/api/v1/users", new
+        {
+            email = $"{Guid.NewGuid():N}@test.local",
+            userName = "idempotent",
+            fullName = "Idempotent",
+            password = Password,
+            roleIds = Array.Empty<Guid>(),
+            hasAllWarehousesAccess = false,
+            warehouseScopeIds = Array.Empty<Guid>()
+        });
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var user = (await create.Content.ReadFromJsonAsync<UserDto>())!;
+        var roles = (await admin.GetFromJsonAsync<RoleDto[]>("/api/v1/roles"))!;
+        var access = new
+        {
+            roleIds = new[] { roles.Single(r => r.Name == "Viewer").Id },
+            overrides = Array.Empty<object>(),
+            hasAllWarehousesAccess = true,
+            warehouseIds = Array.Empty<Guid>()
+        };
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/v1/users/{user.Id}/access", access)).StatusCode);
+        dispatcher.Clear();
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/v1/users/{user.Id}/access", access)).StatusCode);
+        Assert.Empty(dispatcher.Events);
+    }
+
+    [Fact]
+    public async Task Creation_returns_201_and_duplicate_email_conflict_does_not_echo_the_address()
+    {
+        var (admin, _) = await Login();
+        using var lifetime = admin;
+        var email = $"{Guid.NewGuid():N}@test.local";
+        var body = new
+        {
+            email,
+            userName = "duplicate",
+            fullName = "Duplicate",
+            password = Password,
+            roleIds = Array.Empty<Guid>(),
+            hasAllWarehousesAccess = false,
+            warehouseScopeIds = Array.Empty<Guid>()
+        };
+        using var first = await admin.PostAsJsonAsync("/api/v1/users", body);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.NotNull(await first.Content.ReadFromJsonAsync<UserDto>());
+        using var second = await admin.PostAsJsonAsync("/api/v1/users", body);
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        var content = await second.Content.ReadAsStringAsync();
+        Assert.Contains("Email is already in use.", content);
+        Assert.DoesNotContain(email, content, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed class RecordingDispatcher : IDomainEventDispatcher
+    {
+        public List<IDomainEvent> Events { get; } = [];
+
+        public Task DispatchAsync(IReadOnlyCollection<IDomainEvent> domainEvents, CancellationToken cancellationToken = default)
+        {
+            Events.AddRange(domainEvents);
+            return Task.CompletedTask;
+        }
+
+        public void Clear() => Events.Clear();
     }
 }

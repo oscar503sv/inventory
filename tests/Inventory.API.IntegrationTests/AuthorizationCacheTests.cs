@@ -3,7 +3,6 @@ using System.Net;
 using System.Net.Http.Json;
 using Inventory.Infrastructure.Authorization;
 using Inventory.Persistence;
-using Inventory.Persistence.Seed;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -24,7 +23,7 @@ public sealed class AuthorizationCacheTests(PostgresApiFixture fixture) : IClass
         using var client = factory.CreateClient();
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var id = await db.Users.Where(u => u.Email == DatabaseSeeder.DefaultAdminEmail).Select(u => u.Id).SingleAsync();
+        var id = await db.Users.Where(u => u.Email == TestAdmin.Email).Select(u => u.Id).SingleAsync();
         var provider = scope.ServiceProvider.GetRequiredService<IUserAuthorizationProvider>();
         counter.Reset();
         var first = await provider.GetAuthorizationDataAsync(id);
@@ -52,7 +51,7 @@ public sealed class AuthorizationCacheTests(PostgresApiFixture fixture) : IClass
             hasAllWarehousesAccess = false,
             warehouseScopeIds = Array.Empty<Guid>()
         });
-        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         Assert.Equal(4, counter.AuthorizationCount);
         counter.Reset();
         using var stock = await client.GetAsync("/api/v1/inventory/stock");
@@ -65,7 +64,7 @@ public sealed class AuthorizationCacheTests(PostgresApiFixture fixture) : IClass
     {
         using var scope = fixture.Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var id = await db.Users.Where(u => u.Email == DatabaseSeeder.DefaultAdminEmail).Select(u => u.Id).SingleAsync();
+        var id = await db.Users.Where(u => u.Email == TestAdmin.Email).Select(u => u.Id).SingleAsync();
         var provider = scope.ServiceProvider.GetRequiredService<IUserAuthorizationProvider>();
         var data = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => provider.GetAuthorizationDataAsync(id)));
         Assert.All(data, item => Assert.Same(data[0], item));
