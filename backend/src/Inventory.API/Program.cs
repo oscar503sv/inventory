@@ -68,7 +68,7 @@ try
             .AllowAnyMethod()
             .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType, RequireRefreshCookieHeaderAttribute.HeaderName,
                 CorrelationIdMiddleware.HeaderName)
-            .WithExposedHeaders(CorrelationIdMiddleware.HeaderName)));
+            .WithExposedHeaders(CorrelationIdMiddleware.HeaderName, HeaderNames.RetryAfter)));
     }
 
     // --- AuthN: JWT bearer ---

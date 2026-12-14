@@ -20,6 +20,9 @@ describe('safeNextPath', () => {
     '/login/',
     '/log%69n',
     '/%2foutside.example',
+    '/%09/outside.example',
+    '/%0A/outside.example',
+    `/${'a'.repeat(2100)}`,
   ])('rejects unsafe or recursive target %s', (target) => {
     expect(safeNextPath(target)).toBeNull();
   });
