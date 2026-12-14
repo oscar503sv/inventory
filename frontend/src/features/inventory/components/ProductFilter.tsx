@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { MAX_PAGE } from '@/shared/list/paging';
 import { SearchPicker } from '@/shared/list/SearchPicker';
+import type { PickerFieldProps } from '@/shared/list/SearchPicker';
 import { useDebouncedValue } from '@/shared/list/use-debounced-value';
 
 import { getProducts } from '../api/inventory';
@@ -14,7 +15,12 @@ export function ProductFilter({
   id,
   isRequired,
   onChange,
-}: {
+  isActive,
+  label,
+  ...pickerField
+}: PickerFieldProps & {
+  isActive?: boolean;
+  label?: string;
   id?: string;
   isRequired?: boolean;
   onChange: (id?: string) => void;
@@ -27,8 +33,8 @@ export function ProductFilter({
   const term = useDebouncedValue(query.trim());
   const selected = useQuery({ ...productQuery(id ?? ''), enabled: canRead && Boolean(id) });
   const search = useInfiniteQuery({
-    queryKey: ['inventory', 'product-search', term],
-    queryFn: ({ pageParam, signal }) => getProducts(term, pageParam, 20, signal),
+    queryKey: ['inventory', 'product-search', term, isActive],
+    queryFn: ({ pageParam, signal }) => getProducts(term, pageParam, 20, signal, isActive),
     initialPageParam: 1,
     getNextPageParam: (last) =>
       last.page < Math.min(last.totalPages, MAX_PAGE) ? last.page + 1 : undefined,
@@ -43,7 +49,8 @@ export function ProductFilter({
   );
   return (
     <SearchPicker
-      label={t('inventory.fields.product')}
+      {...pickerField}
+      label={label ?? t('inventory.fields.product')}
       placeholder={t(
         isRequired ? 'inventory.filters.chooseProduct' : 'inventory.filters.allProducts',
       )}

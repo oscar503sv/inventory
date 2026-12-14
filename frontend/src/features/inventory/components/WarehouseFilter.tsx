@@ -3,13 +3,19 @@ import { useTranslation } from 'react-i18next';
 
 import { useWarehouseScope } from '@/features/administration/warehouses/warehouse-scope-context';
 import { SearchPicker } from '@/shared/list/SearchPicker';
+import type { PickerFieldProps } from '@/shared/list/SearchPicker';
 import { useDebouncedValue } from '@/shared/list/use-debounced-value';
 
 export function WarehouseFilter({
   id,
   isRequired,
   onChange,
-}: {
+  label,
+  isActive,
+  ...pickerField
+}: PickerFieldProps & {
+  label?: string;
+  isActive?: boolean;
   id?: string;
   isRequired?: boolean;
   onChange: (id?: string) => void;
@@ -21,12 +27,17 @@ export function WarehouseFilter({
   const { warehouses, isLoading, error, retry } = useWarehouseScope();
   const selected = warehouses.find((warehouse) => warehouse.id === id);
   const options = warehouses
-    .filter(({ name }) => name.toLocaleLowerCase(i18n.resolvedLanguage).includes(term))
+    .filter(
+      ({ name, status }) =>
+        (!isActive || status === 'Active') &&
+        name.toLocaleLowerCase(i18n.resolvedLanguage).includes(term),
+    )
     .map(({ id, name }) => ({ id, label: name }));
 
   return (
     <SearchPicker
-      label={t('inventory.fields.warehouse')}
+      {...pickerField}
+      label={label ?? t('inventory.fields.warehouse')}
       placeholder={t(
         isRequired ? 'inventory.filters.chooseWarehouse' : 'inventory.filters.allWarehouses',
       )}

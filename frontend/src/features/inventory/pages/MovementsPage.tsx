@@ -8,6 +8,7 @@ import { FILTER_INPUT_CLASS, FilterBar } from '@/shared/list/FilterBar';
 import { getMovements, MOVEMENT_TYPES } from '../api/inventory';
 import { DateFilters } from '../components/DateFilters';
 import { InventoryTable } from '../components/InventoryTable';
+import { NewMovementMenu } from '../components/NewMovementMenu';
 import { MovementDetailDrawer } from '../components/MovementDetailDrawer';
 import { ProductFilter } from '../components/ProductFilter';
 import { WarehouseFilter } from '../components/WarehouseFilter';
@@ -48,14 +49,17 @@ export default function MovementsPage() {
   const title = t('inventory.movements.title');
   return (
     <section aria-labelledby="movements-title" className="space-y-4">
-      <h1
-        id="movements-title"
-        ref={heading}
-        tabIndex={-1}
-        className="text-2xl font-semibold tracking-tight"
-      >
-        {title}
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1
+          id="movements-title"
+          ref={heading}
+          tabIndex={-1}
+          className="text-2xl font-semibold tracking-tight"
+        >
+          {title}
+        </h1>
+        <NewMovementMenu />
+      </div>
       <FilterBar
         appliedCount={[productId, warehouseId, type, from, to].filter(Boolean).length}
         onReset={() => reset()}
