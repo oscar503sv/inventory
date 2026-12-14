@@ -1,21 +1,25 @@
+using Inventory.API.Authentication;
 using Inventory.Application.Common.Abstractions;
 using Inventory.Application.Features.Auth;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
+using Shared.Contracts.Identity;
 
 namespace Inventory.API.RateLimiting;
 
-// Model binding supplies the commands; the request body is never parsed a second time.
+// Use model binding to avoid parsing the request body a second time.
 public sealed class AuthAccountRateLimitFilter(AuthRateLimits limits, IApplicationDbContext db,
     IRefreshTokenService tokens) : IAsyncActionFilter
 {
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        var command = context.ActionArguments.Values.FirstOrDefault(v => v is LoginCommand or RefreshTokenCommand);
-        string? email = command is LoginCommand login ? login.Email : null;
-        if (command is RefreshTokenCommand refresh && !string.IsNullOrWhiteSpace(refresh.RefreshToken))
+        var login = context.ActionArguments.Values.OfType<LoginCommand>().FirstOrDefault();
+        var email = login?.Email;
+        var body = context.ActionArguments.Values.OfType<RefreshTokenRequest>().FirstOrDefault();
+        var refreshToken = login is null ? RefreshCookie.Read(context.HttpContext.Request, body?.RefreshToken) : null;
+        if (!string.IsNullOrWhiteSpace(refreshToken))
         {
-            var hash = tokens.Hash(refresh.RefreshToken);
+            var hash = tokens.Hash(refreshToken);
             email = await (from token in db.RefreshTokens.AsNoTracking()
                            join user in db.Users.AsNoTracking() on token.UserId equals user.Id
                            where token.TokenHash == hash

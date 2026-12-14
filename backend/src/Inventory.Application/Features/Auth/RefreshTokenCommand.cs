@@ -9,14 +9,14 @@ using Shared.Contracts.Identity;
 
 namespace Inventory.Application.Features.Auth;
 
-public sealed record RefreshTokenCommand(string RefreshToken) : IRequest<AuthResultDto>;
+public sealed record RefreshTokenCommand(string RefreshToken) : IRequest<AuthSessionResult>;
 
 public sealed class RefreshTokenCommandValidator : AbstractValidator<RefreshTokenCommand>
 {
     public RefreshTokenCommandValidator() => RuleFor(x => x.RefreshToken).NotEmpty();
 }
 
-public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCommand, AuthResultDto>
+public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCommand, AuthSessionResult>
 {
     private readonly IApplicationDbContext _db;
     private readonly IJwtTokenGenerator _jwt;
@@ -38,7 +38,7 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
         _currentUser = currentUser;
     }
 
-    public async Task<AuthResultDto> Handle(RefreshTokenCommand request, CancellationToken cancellationToken)
+    public async Task<AuthSessionResult> Handle(RefreshTokenCommand request, CancellationToken cancellationToken)
     {
         var now = _clock.UtcNow;
         var incomingHash = _refreshTokens.Hash(request.RefreshToken);
@@ -71,8 +71,9 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             throw new UnauthorizedException("Invalid or expired refresh token.");
         }
 
-        return new AuthResultDto(
-            accessToken, token, _jwt.GetAccessTokenExpiry(now), user.Id, user.Email, roleNames);
+        var response = new AuthResultDto(
+            accessToken, null, _jwt.GetAccessTokenExpiry(now), user.Id, user.Email, roleNames);
+        return new AuthSessionResult(response, token, replacement.ExpiresAtUtc);
     }
 
     private async Task RejectReuseAsync(RefreshToken stored, DateTime now, CancellationToken ct)

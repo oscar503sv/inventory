@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Shared.Contracts.Identity;
 
 namespace Inventory.API.IntegrationTests;
 
@@ -35,25 +34,25 @@ public sealed class SessionLifetimeTests(PostgresApiFixture fixture) : IClassFix
             password = TestAdmin.Password
         });
         login.EnsureSuccessStatusCode();
-        var auth = (await login.Content.ReadFromJsonAsync<AuthResultDto>())!;
+        var refreshToken = RefreshCookieHeaders.Token(login);
 
         var cutoff = start.AddDays(sessionMaxDays);
         clock.UtcNow = cutoff.AddSeconds(-1);
-        using var rotation = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { auth.RefreshToken });
+        using var rotation = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken });
         rotation.EnsureSuccessStatusCode();
-        var successor = (await rotation.Content.ReadFromJsonAsync<AuthResultDto>())!;
+        var successor = RefreshCookieHeaders.Token(rotation);
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var tokens = scope.ServiceProvider.GetRequiredService<IRefreshTokenService>();
-        var successorHash = tokens.Hash(successor.RefreshToken);
+        var successorHash = tokens.Hash(successor);
         var stored = await db.RefreshTokens.SingleAsync(t => t.TokenHash == successorHash);
         Assert.Equal(start, stored.SessionStartedAtUtc);
         Assert.Equal(clock.UtcNow, stored.CreatedAtUtc);
         Assert.True(stored.IsActive(cutoff));
 
         clock.UtcNow = cutoff;
-        using var rejected = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { successor.RefreshToken });
+        using var rejected = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = successor });
         Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
         Assert.Equal("Bearer", Assert.Single(rejected.Headers.WwwAuthenticate).Scheme);
         var problem = (await rejected.Content.ReadFromJsonAsync<ProblemDetails>())!;
