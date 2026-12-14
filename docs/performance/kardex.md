@@ -19,7 +19,7 @@ La lectura nueva delimita primero el historial del producto y bodega. Una ventan
 Para obtener el plan actual, configurar `TEST_POSTGRES_CONNECTION` como en el README y ejecutar desde la raíz:
 
 ```bash
-KARDEX_PLAN_OUTPUT=/tmp/kardex-plan.json dotnet test tests/Inventory.API.IntegrationTests/Inventory.API.IntegrationTests.csproj --configuration Release --filter FullyQualifiedName~KardexQueryPlanTests
+KARDEX_PLAN_OUTPUT=/tmp/kardex-plan.json dotnet test backend/tests/Inventory.API.IntegrationTests/Inventory.API.IntegrationTests.csproj --configuration Release --filter FullyQualifiedName~KardexQueryPlanTests
 ```
 
 Para repetir la referencia anterior, usar un checkout aislado de `ad26264` y copiar únicamente `KardexQueryPlanTests.cs` de esta versión a su proyecto de integración. Ejecutar el mismo comando con otra ruta de salida. El archivo de salida contiene el plan completo de la base temporal; no incluye credenciales de conexión.

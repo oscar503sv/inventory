@@ -30,9 +30,9 @@ jobs:
           dotnet-version: |
             11.0.100
             10.0.x
-      - run: bash scripts/validate.sh
+      - run: bash backend/scripts/validate.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: test-results
-          path: TestResults/*.trx
+          path: backend/TestResults/*.trx
