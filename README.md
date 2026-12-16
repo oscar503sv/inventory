@@ -109,6 +109,8 @@ Desde **Movimientos → Nuevo movimiento** se pueden registrar entradas, salidas
 
 En **Catálogo → Productos** se puede buscar por SKU, código o nombre, filtrar por estado y paginar desde el servidor. La URL conserva estos filtros. Las rutas de alta y edición y la acción de desactivar dependen de los permisos efectivos. Categorías, marcas y unidades de medida se consultan y crean desde sus propias pantallas.
 
+**Administración → Bodegas** muestra las bodegas del alcance efectivo del usuario y requiere `inventory.read`; la búsqueda, el filtro por estado y la paginación se aplican en cliente porque `GET /api/v1/warehouses` devuelve la lista completa autorizada sin parámetros. El alta y la edición se abren en un cajón enlazable (`?new=1` y `?warehouse=<id>`), requieren `users.manage`, validan los mismos límites que el backend y muestran los errores `400`/`422`/`409` localizados. Al guardar se invalidan las consultas compartidas de bodegas e inventario para actualizar el selector de la cabecera, que marca las bodegas inactivas y deja de seleccionar una bodega que ya no está disponible. El contrato actual no expone activación ni desactivación de bodegas.
+
 El job `frontend` de `.github/workflows/validation.yml` ejecuta `npm ci`, typecheck, lint, test y build, separado del job del backend.
 
 ## Contrato de movimientos e integridad

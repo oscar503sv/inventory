@@ -6,7 +6,72 @@
     },
     "warehouses": {
       "title": "Warehouses",
-      "description": "Available warehouses and their operational status."
+      "description": "Available warehouses and their operational status.",
+      "newAction": "New warehouse",
+      "createTitle": "New warehouse",
+      "editTitle": "Edit warehouse",
+      "createDescription": "Enter the new warehouse details. The code is stored in uppercase.",
+      "editDescription": "Update the name or address of {{code}}. The code cannot be changed.",
+      "editDescriptionFallback": "Update the warehouse details. The code cannot be changed.",
+      "columns": {
+        "code": "Code",
+        "name": "Name",
+        "address": "Address",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "fields": {
+        "code": "Code",
+        "name": "Name",
+        "address": "Address (optional)"
+      },
+      "status": {
+        "Active": "Active",
+        "Inactive": "Inactive"
+      },
+      "filters": {
+        "search": "Search",
+        "searchPlaceholder": "Code, name or address",
+        "status": "Status",
+        "allStatuses": "All statuses"
+      },
+      "statusFilter": {
+        "Active": "Active",
+        "Inactive": "Inactive"
+      },
+      "empty": "No warehouses are available in your scope.",
+      "emptyFiltered": "No warehouses match these filters.",
+      "noAddress": "No address",
+      "editAction": "Edit",
+      "editNamed": "Edit {{name}}",
+      "cancel": "Cancel",
+      "submit": {
+        "create": "Create warehouse",
+        "edit": "Save changes",
+        "saving": "Saving…"
+      },
+      "notices": {
+        "created": "Warehouse {{code}} created.",
+        "updated": "Warehouse {{code}} updated."
+      },
+      "forbidden": "You do not have permission to manage warehouses.",
+      "notFound": "The warehouse does not exist or is outside your scope.",
+      "errors": {
+        "codeRequired": "Enter a code.",
+        "codeTooLong": "Use 32 characters or fewer.",
+        "duplicateCode": "A warehouse with that code already exists.",
+        "nameRequired": "Enter a name.",
+        "nameTooLong": "Use 256 characters or fewer.",
+        "duplicateName": "A warehouse with that name already exists.",
+        "addressTooLong": "Use 512 characters or fewer.",
+        "serverField": "Review this value and try again.",
+        "validation": "The warehouse could not be saved. Review the submitted data.",
+        "duplicate": "A warehouse with that code or name already exists.",
+        "conflict": "Another operation changed the data. Reload the page and try again.",
+        "forbidden": "You do not have permission to manage warehouses.",
+        "notFound": "The warehouse does not exist or is outside your scope.",
+        "rateLimit": "Too many requests. Try again in {{seconds}} s."
+      }
     },
     "audit": {
       "title": "Audit",

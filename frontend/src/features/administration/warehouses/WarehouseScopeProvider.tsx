@@ -6,7 +6,7 @@ import { permissionCodes } from '@/shared/auth/permissions';
 import { useSession } from '@/shared/auth/session-context';
 import { readStorage, writeStorage } from '@/shared/lib/storage';
 
-import { listWarehouses } from './api';
+import { listWarehouses, WAREHOUSE_SCOPE_QUERY_KEY } from './api';
 import { WarehouseScopeContext } from './warehouse-scope-context';
 
 const STORAGE_KEY = 'inventory.warehouseId';
@@ -15,10 +15,10 @@ export function WarehouseScopeProvider({ children }: { children: ReactNode }) {
   const { session } = useSession();
   const user = session.status === 'authenticated' ? session.user : null;
   const canList = user?.permissions.includes(permissionCodes.inventoryRead) ?? false;
-  const [storedId, setStoredId] = useState(() => readStorage(STORAGE_KEY));
+  const [storedId, setStoredId] = useState(() => readStorage(STORAGE_KEY) || null);
 
   const query = useQuery({
-    queryKey: ['warehouse-scope', user?.id],
+    queryKey: [...WAREHOUSE_SCOPE_QUERY_KEY, user?.id],
     // Keep the shared scope request alive across remounts.
     queryFn: () => listWarehouses(),
     enabled: canList,

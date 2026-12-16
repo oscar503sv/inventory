@@ -51,7 +51,8 @@
     "placeholder": "Todas las bodegas disponibles",
     "empty": "No hay bodegas disponibles",
     "loading": "Cargando bodegas…",
-    "unavailable": "No se pudieron cargar las bodegas"
+    "unavailable": "No se pudieron cargar las bodegas",
+    "inactiveOption": "{{name}} (Inactiva)"
   },
   "account": {
     "menu": "Menú de cuenta",
