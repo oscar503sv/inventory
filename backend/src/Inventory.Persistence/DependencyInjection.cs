@@ -24,6 +24,7 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+        services.AddScoped<IWarehouseTransaction>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddScoped<IKardexReader, PostgresKardexReader>();
         services.AddScoped<IMovementNumberGenerator, SequenceMovementNumberGenerator>();
         services.TryAddSingleton(new AdminSeedSettings());

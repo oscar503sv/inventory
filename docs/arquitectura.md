@@ -206,7 +206,7 @@ Phase 1 keeps PostgreSQL as the only store. Active Redis caching is wired in Pha
 ## Integridad de movimientos — punto 2
 
 - `Stock.Version` es un token de concurrencia que avanza en cada operación del dominio, incluso un ajuste al mismo saldo. EF comprueba la versión original al escribir. La unicidad producto/bodega también protege la creación simultánea de stock.
-- Cada comando exige una clave UUID. El movimiento conserva la clave y una huella SHA-256 del tipo y contenido del comando. El índice único `(CreatedBy, IdempotencyKey)` protege también contra solicitudes duplicadas concurrentes. La clave, el movimiento y sus efectos se confirman en la misma transacción de `SaveChanges`.
+- Cada comando exige una clave UUID. El movimiento conserva la clave y una huella SHA-256 del tipo y contenido del comando. El índice único `(CreatedBy, IdempotencyKey)` protege también contra solicitudes duplicadas concurrentes. La clave, el movimiento y sus efectos se guardan en un solo `SaveChanges` dentro de la transacción que protege el estado de las bodegas.
 - Ante una versión obsoleta, creación simultánea de stock, clave concurrente, deadlock o fallo de serialización de escritura, se devuelve `409` sin guardar cambios parciales. Se descarta el estado seguido por el contexto; el cliente reintenta toda la solicitud con la misma clave. Una clave confirmada con contenido diferente también devuelve `409`.
 - `LedgerSequence`, generada por PostgreSQL, determina el orden del kardex. Los movimientos que dependen de un saldo confirmado reciben una secuencia posterior; los que leyeron una versión obsoleta fallan. Los huecos por transacciones revertidas son normales. Las fechas siguen siendo informativas y se conservan los saldos previos al aplicar filtros de fecha.
 - Los productos repetidos se rechazan tanto en validación como en el agregado. No se suman automáticamente, especialmente porque un ajuste representa una cantidad absoluta. Las cantidades y costos se validan contra la precisión persistida `numeric(18,4)`; la huella normaliza representaciones numéricas equivalentes como `10` y `10.0`.
@@ -225,3 +225,27 @@ Phase 1 keeps PostgreSQL as the only store. Active Redis caching is wired in Pha
 - La configuración común no contiene una clave JWT ni credenciales de RabbitMQ. Development/Testing inicializan la base por defecto; Staging/Production requieren inicialización deliberada y no crean un administrador conocido. Las credenciales iniciales de estos últimos se reciben por entorno. La conexión, JWT y credenciales opcionales se validan antes de construir el host. Los logs operativos usan JSON con el contexto de correlación existente.
 
 Duplicación previa observada, fuera del alcance del punto 4: los cuatro validadores de movimientos repiten reglas de líneas. Su extracción debe tratarse en un PR enfocado, sin mezclarla con estas consultas.
+
+
+## ADR-006 · Códigos estables en ProblemDetails
+
+**Estado**. Aceptada.
+
+El cliente usa la extensión `code` en vez de interpretar `title` o `detail` para saber qué ocurrió. El [contrato de códigos](../README.md#códigos-de-error) identifica los códigos y las claves de `details`. Las excepciones de dominio y aplicación transportan el código y los datos específicos de la regla. El middleware global decide el estado HTTP y conserva la información pública que ya recibían los clientes. ASP.NET Core y el escritor de errores HTTP añaden el mismo código de reserva y el ID de correlación a los errores que no pasan por una excepción.
+
+La persistencia traduce los índices únicos de PostgreSQL (`23505`) aunque la verificación previa no detecte la colisión. El campo público se obtiene de un mapa de restricciones conocidas. El índice de stock por producto y bodega señala una escritura concurrente y el índice por usuario y clave de idempotencia señala que otra solicitud registró el movimiento. Los detalles internos de PostgreSQL quedan fuera del cuerpo. Serilog envuelve la traducción de errores para registrar el estado HTTP que recibió el cliente.
+
+## ADR-007 · Concurrencia de productos y bodegas
+
+**Estado**. Aceptada.
+
+Productos y bodegas usan `xmin`, el identificador de transacción de la versión de fila que PostgreSQL ya mantiene. EF Core lo mapea a `uint` como token de concurrencia. Así se evita agregar o rellenar una columna, y una edición realizada después de leer el recurso se detecta incluso si ambas solicitudes superaron la comparación inicial. La versión es un token opaco de igualdad. El cliente la envía en las actualizaciones y cambios de estado y conserva la que devuelve la última respuesta.
+
+La migración usa `xmin` en las filas existentes y agrega los permisos de bodegas, sus asignaciones a roles y las excepciones individuales derivadas. El contrato de lectura de v1 conserva sus campos previos. Los clientes de escritura de v1 deben enviar la versión al editar productos o bodegas. La eliminación lógica de productos conserva su contrato previo.
+
+### Estado y alcance de bodegas
+
+- Desactivar requiere que no exista ninguna fila de stock con `Quantity > 0` o `ReservedQuantity > 0`. Activar y desactivar devuelven el estado actual al repetir la misma acción. El interceptor registra las transiciones efectivas como actualizaciones de bodega.
+- Las operaciones de inventario adquieren bloqueos compartidos de las bodegas involucradas antes de verificar el estado. Un cambio de estado toma un bloqueo de fila incompatible antes de leer el saldo. Los bloqueos duran hasta la confirmación y se ordenan por ID para transferencias. Los movimientos simultáneos conservan el control optimista por fila de stock.
+- La autorización de lectura acepta `warehouses.read` o `inventory.read` para conservar el selector de inventario. Los cambios requieren `warehouses.manage`. La migración deriva las asignaciones a roles y copia las excepciones individuales `Allow` y `Deny` de `users.manage` e `inventory.read` a los permisos equivalentes de bodegas. Un `Deny` copiado preserva la restricción frente a una concesión por rol. Si ya existe una excepción para el permiso de destino, se conserva. La reversión elimina los permisos de bodegas junto con sus asignaciones y excepciones, y conserva los permisos y las asignaciones de origen. El seeder incorpora los permisos de bodegas a los roles predeterminados correspondientes.
+- Crear desde una cuenta de alcance limitado asigna la bodega nueva a esa cuenta y deja la auditoría en la misma transacción que la creación. La creación se coordina con los cambios de acceso administrativo para decidir el alcance con los permisos vigentes. La asignación no concede permisos de lectura adicionales.

@@ -55,7 +55,8 @@ try
     builder.Services.AddScoped<ICurrentUser, CurrentUser>();
     builder.Services.AddControllers();
     builder.Services.AddEndpointsApiExplorer();
-    builder.Services.AddProblemDetails();
+    builder.Services.AddProblemDetails(options =>
+        options.CustomizeProblemDetails = context => ProblemResponses.Enrich(context.HttpContext, context.ProblemDetails));
 
     var cors = settings.Cors;
     builder.Services.AddSingleton(cors);
@@ -68,7 +69,7 @@ try
             .AllowAnyMethod()
             .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType, RequireRefreshCookieHeaderAttribute.HeaderName,
                 CorrelationIdMiddleware.HeaderName)
-            .WithExposedHeaders(CorrelationIdMiddleware.HeaderName, HeaderNames.RetryAfter)));
+            .WithExposedHeaders(CorrelationIdMiddleware.HeaderName, HeaderNames.RetryAfter, HeaderNames.Location)));
     }
 
     // --- AuthN: JWT bearer ---
@@ -105,7 +106,9 @@ try
     // --- AuthZ: permission policies (ADR-003) ---
     builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
     builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
-    builder.Services.AddAuthorization();
+    builder.Services.AddAuthorization(options => options.AddPolicy(Permissions.Warehouses.ReadPolicy, policy => policy
+        .RequireAuthenticatedUser()
+        .AddRequirements(new PermissionRequirement(Permissions.Warehouses.Read, Permissions.Inventory.Read))));
 
     var proxySettings = TrustedProxySettings.Load(config);
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -172,9 +175,9 @@ try
     // --- Pipeline ---
     app.UseForwardedHeaders();
     app.UseMiddleware<CorrelationIdMiddleware>();
+    app.UseSerilogRequestLogging();
     app.UseMiddleware<ExceptionHandlingMiddleware>();
     app.UseStatusCodePages(ProblemResponses.WriteStatusAsync);
-    app.UseSerilogRequestLogging();
 
     if (app.Environment.IsDevelopment())
     {

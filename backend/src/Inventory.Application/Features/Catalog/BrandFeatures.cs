@@ -24,7 +24,7 @@ public sealed class CreateBrandCommandHandler : IRequestHandler<CreateBrandComma
     {
         var name = request.Name.Trim();
         if (await _db.Brands.AnyAsync(b => b.Name == name, cancellationToken))
-            throw new ConflictException($"A brand named '{name}' already exists.");
+            throw ConflictException.Duplicate("name", $"A brand named '{name}' already exists.");
 
         var brand = new Brand(request.Name, request.Description);
         _db.Brands.Add(brand);

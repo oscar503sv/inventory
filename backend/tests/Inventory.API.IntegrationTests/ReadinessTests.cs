@@ -31,7 +31,7 @@ public sealed class ReadinessTests(PostgresApiFixture fixture) : IClassFixture<P
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Correlation-Id", "readiness-outage");
         Assert.Equal("Healthy", await client.GetStringAsync("/health"));
-        var problem = await OperationalApiData.ProblemAsync(await client.GetAsync("/ready"), HttpStatusCode.ServiceUnavailable);
+        var problem = await OperationalApiData.ProblemAsync(await client.GetAsync("/ready"), HttpStatusCode.ServiceUnavailable, "service_unavailable");
         Assert.Equal("readiness-outage", problem.Extensions["correlationId"]?.ToString());
         Assert.DoesNotContain("127.0.0.1", problem.Detail);
         Assert.DoesNotContain("unavailable_test", problem.Detail);
@@ -62,7 +62,7 @@ public sealed class ReadinessTests(PostgresApiFixture fixture) : IClassFixture<P
         try
         {
             await migrator.MigrateAsync("20260609001034_InitialCreate");
-            await OperationalApiData.ProblemAsync(await client.GetAsync("/ready"), HttpStatusCode.ServiceUnavailable);
+            await OperationalApiData.ProblemAsync(await client.GetAsync("/ready"), HttpStatusCode.ServiceUnavailable, "service_unavailable");
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health")).StatusCode);
         }
         finally

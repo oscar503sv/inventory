@@ -21,6 +21,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasOne<Brand>().WithMany().HasForeignKey(p => p.BrandId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<UnitOfMeasure>().WithMany().HasForeignKey(p => p.UnitOfMeasureId).OnDelete(DeleteBehavior.Restrict);
 
+        builder.Property(x => x.Version).IsRowVersion();
         builder.Ignore(p => p.DomainEvents);
     }
 }

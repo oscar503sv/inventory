@@ -46,6 +46,7 @@ public sealed class AuthRateLimitTests(PostgresApiFixture fixture) : IClassFixtu
             Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             Assert.True(json.RootElement.TryGetProperty("correlationId", out _));
+            Assert.Equal("rate_limited", json.RootElement.GetProperty("code").GetString());
         }
     }
 

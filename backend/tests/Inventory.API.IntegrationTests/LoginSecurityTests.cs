@@ -58,6 +58,7 @@ public sealed class LoginSecurityTests(PostgresApiFixture fixture) : IClassFixtu
         {
             var body = await response.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ProblemDetails>();
             Assert.Equal("Invalid credentials.", body!.Detail);
+            Assert.Equal("auth.invalid_credentials", body.Extensions["code"]?.ToString());
             Assert.Equal("Bearer", Assert.Single(response.Headers.WwwAuthenticate).Scheme);
         }
     }

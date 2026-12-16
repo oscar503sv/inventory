@@ -98,7 +98,7 @@ internal sealed class OperationalApiData(WebApplicationFactory<Program> factory)
         return (await response.Content.ReadFromJsonAsync<PagedResult<T>>())!;
     }
 
-    public static async Task<ProblemDetails> ProblemAsync(HttpResponseMessage response, HttpStatusCode expected)
+    public static async Task<ProblemDetails> ProblemAsync(HttpResponseMessage response, HttpStatusCode expected, string? code = null)
     {
         using (response)
         {
@@ -106,6 +106,9 @@ internal sealed class OperationalApiData(WebApplicationFactory<Program> factory)
             Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
             var problem = (await response.Content.ReadFromJsonAsync<ProblemDetails>())!;
             Assert.Equal((int)expected, problem.Status);
+            Assert.False(string.IsNullOrWhiteSpace(problem.Extensions["code"]?.ToString()));
+            Assert.False(string.IsNullOrWhiteSpace(problem.Extensions["correlationId"]?.ToString()));
+            if (code is not null) Assert.Equal(code, problem.Extensions["code"]?.ToString());
             return problem;
         }
     }

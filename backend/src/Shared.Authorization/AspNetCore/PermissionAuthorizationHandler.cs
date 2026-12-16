@@ -25,7 +25,7 @@ public sealed class PermissionAuthorizationHandler : AuthorizationHandler<Permis
 
         var data = await _provider.GetAuthorizationDataAsync(userId);
 
-        if (PermissionEngine.HasPermission(data, requirement.Permission))
+        if (requirement.AnyOf.Any(permission => PermissionEngine.HasPermission(data, permission)))
             context.Succeed(requirement);
     }
 }

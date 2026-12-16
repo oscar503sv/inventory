@@ -45,6 +45,7 @@ public sealed class AuthenticationFailureTests(PostgresApiFixture fixture) : ICl
         var problem = (await response.Content.ReadFromJsonAsync<ProblemDetails>())!;
         Assert.Equal(401, problem.Status);
         Assert.Equal("Invalid or expired refresh token.", problem.Detail);
+        Assert.Equal("auth.invalid_refresh_token", problem.Extensions["code"]?.ToString());
         Assert.Equal(correlation, problem.Extensions["correlationId"]?.ToString());
         Assert.DoesNotContain(raw, await response.Content.ReadAsStringAsync());
     }

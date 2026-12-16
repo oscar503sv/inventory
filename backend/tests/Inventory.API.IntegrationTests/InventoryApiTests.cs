@@ -43,7 +43,8 @@ public sealed class InventoryApiTests(PostgresApiFixture fixture) : IClassFixtur
     public async Task Login_product_entry_exit_transfer_and_kardex_persist_consistent_balances()
     {
         using var client = fixture.Factory.CreateClient();
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/products")).StatusCode);
+        await OperationalApiData.ProblemAsync(await client.GetAsync("/api/v1/products"),
+            HttpStatusCode.Unauthorized, "auth.required");
         var auth = await Post<AuthResultDto>(client, "/api/v1/auth/login", new
         {
             email = TestAdmin.Email,
