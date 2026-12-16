@@ -52,25 +52,33 @@
       },
       "notices": {
         "created": "Warehouse {{code}} created.",
-        "updated": "Warehouse {{code}} updated."
+        "updated": "Warehouse {{code}} updated.",
+        "activated": "Warehouse {{code}} activated.",
+        "deactivated": "Warehouse {{code}} deactivated."
       },
       "forbidden": "You do not have permission to manage warehouses.",
       "notFound": "The warehouse does not exist or is outside your scope.",
       "errors": {
         "codeRequired": "Enter a code.",
         "codeTooLong": "Use 32 characters or fewer.",
-        "duplicateCode": "A warehouse with that code already exists.",
         "nameRequired": "Enter a name.",
         "nameTooLong": "Use 256 characters or fewer.",
         "addressTooLong": "Use 512 characters or fewer.",
         "serverField": "Review this value and try again.",
         "validation": "The warehouse could not be saved. Review the submitted data.",
-        "duplicate": "A warehouse with that code already exists.",
+        "duplicate": "A warehouse already uses this value.",
         "conflict": "Another operation changed the data. Reload the page and try again.",
         "forbidden": "You do not have permission to manage warehouses.",
         "notFound": "The warehouse does not exist or is outside your scope.",
-        "rateLimit": "Too many requests. Try again in {{seconds}} s."
-      }
+        "rateLimit": "Too many requests. Try again in {{seconds}} s.",
+        "warehouseHasStock": "This warehouse still has stock or reservations. Move or adjust them before deactivating it."
+      },
+      "activate": "Activate warehouse",
+      "deactivate": "Deactivate warehouse",
+      "deactivateTitle": "Deactivate {{name}}?",
+      "deactivateDescription": "This warehouse will no longer be available for new movements until it is activated again. Its movement history will be kept.",
+      "viewStock": "View stock for this warehouse",
+      "saveBeforeStatusChange": "Save or cancel your edits before changing the warehouse status."
     },
     "audit": {
       "title": "Audit",

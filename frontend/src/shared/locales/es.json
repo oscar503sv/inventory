@@ -108,5 +108,10 @@
     "search": "Buscar…",
     "loadMore": "Cargar más",
     "clearSelection": "Quitar selección de {{label}}"
+  },
+  "editConflict": {
+    "message": "Otra persona cambió este registro. Recarga la versión más reciente para continuar.",
+    "warning": "Al recargar, se reemplazarán los cambios sin guardar.",
+    "reload": "Recargar última versión"
   }
 }

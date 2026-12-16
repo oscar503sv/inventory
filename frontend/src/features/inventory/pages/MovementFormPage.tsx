@@ -8,7 +8,7 @@ import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { useWarehouseScope } from '@/shared/warehouse-scope/warehouse-scope-context';
-import { permissionCodes } from '@/shared/auth/permissions';
+import { canReadWarehouses, permissionCodes } from '@/shared/auth/permissions';
 import { usePermissions } from '@/shared/auth/permissions-provider';
 import { useSession } from '@/shared/auth/session-context';
 import { FormField, fieldAccessibility } from '@/shared/forms/FormField';
@@ -35,7 +35,9 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
   const { t } = useTranslation();
   const { quantity } = useInventoryFormat();
   const reducedMotion = useReducedMotion();
-  const canRead = usePermissions().includes(permissionCodes.inventoryRead);
+  const permissions = usePermissions();
+  const canRead = permissions.includes(permissionCodes.inventoryRead);
+  const canListWarehouses = canReadWarehouses(permissions);
   const { session } = useSession();
   const { warehouses, warehouseId } = useWarehouseScope();
   const user = session.status === 'authenticated' ? session.user : null;
@@ -45,7 +47,7 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
     defaultValues: defaults(),
     resolver: zodResolver(
       movementFormSchema(kind, (id) =>
-        canRead
+        canListWarehouses
           ? active.some((warehouse) => warehouse.id === id)
           : Boolean(user?.hasAllWarehousesAccess || user?.warehouseIds.includes(id)),
       ),
@@ -67,7 +69,7 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
     isPending,
     isUnresolved,
     isRateLimited,
-  } = useMovementSubmission(kind, user?.id ?? '', form, defaults, stock.findShortages);
+  } = useMovementSubmission(kind, user?.id ?? '', form, defaults);
   const [confirmation, setConfirmation] = useState<MovementFormValues | null>(null);
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
   const [hasWarehouseChanged, setHasWarehouseChanged] = useState(false);
@@ -171,7 +173,16 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
                 ? t('inventory.write.retryAfter', { seconds: quantity(feedback.retryAfter) })
                 : feedback.kind === 'sessionExpired'
                   ? t('auth.sessionExpired')
-                  : t(`inventory.write.errors.${feedback.kind}`)}
+                  : feedback.kind === 'warehouseInactive'
+                    ? t('inventory.write.errors.warehouseInactive', {
+                        warehouse:
+                          warehouses.find(
+                            ({ id }) => id.toLowerCase() === feedback.warehouseId?.toLowerCase(),
+                          )?.name ??
+                          feedback.warehouseId ??
+                          t('inventory.write.selectedWarehouse'),
+                      })
+                    : t(`inventory.write.errors.${feedback.kind}`)}
             </p>
           )}
           <fieldset className="min-w-0 space-y-4" disabled={isPending || isUnresolved}>
@@ -179,7 +190,7 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
               <MovementWarehouseField
                 name="warehouseId"
                 onChange={(id) => handleWarehouseChange('warehouseId', id)}
-                canRead={canRead}
+                canRead={canListWarehouses}
                 label={t(
                   kind === 'Transfer'
                     ? 'inventory.write.sourceWarehouse'
@@ -190,7 +201,7 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
                 <MovementWarehouseField
                   name="destinationWarehouseId"
                   onChange={(id) => handleWarehouseChange('destinationWarehouseId', id)}
-                  canRead={canRead}
+                  canRead={canListWarehouses}
                   label={t('inventory.write.destinationWarehouse')}
                 />
               )}

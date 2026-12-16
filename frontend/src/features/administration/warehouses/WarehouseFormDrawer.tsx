@@ -14,7 +14,7 @@ import { QueryError } from '@/shared/list/QueryError';
 import { warehouseIdSchema } from './api';
 import type { Warehouse } from './api';
 import { WarehouseForm } from './WarehouseForm';
-import type { WarehouseFormMode } from './warehouse-form';
+import type { WarehouseFormMode, WarehouseSaveAction } from './warehouse-form';
 import { useWarehouseScope } from '@/shared/warehouse-scope/warehouse-scope-context';
 
 interface WarehouseFormDrawerProps {
@@ -22,7 +22,7 @@ interface WarehouseFormDrawerProps {
   warehouseParam: string | null;
   canWrite: boolean;
   onClose: () => void;
-  onSaved: (warehouse: Warehouse, mode: WarehouseFormMode) => void;
+  onSaved: (warehouse: Warehouse, action: WarehouseSaveAction) => void;
   restoreFocus: (editWarehouseId: string | null) => void;
 }
 
@@ -81,7 +81,8 @@ export function WarehouseFormDrawer({
     );
   } else if (mode === 'edit') {
     if (!parsedId.success) body = notFound;
-    else if (scope.error) body = <QueryError error={scope.error} onRetry={scope.retry} />;
+    else if (scope.error && !warehouse)
+      body = <QueryError error={scope.error} onRetry={scope.retry} />;
     else if (scope.isLoading)
       body = (
         <div className="px-4 pb-4">

@@ -38,9 +38,10 @@ function open(path = BASE, options: MockOptions = {}) {
   const state = {
     warehouses: (options.warehouses ?? [CENTRAL]).map((warehouse) => ({ ...warehouse })),
   };
-  const permissions = options.permissions ?? ['inventory.read', 'users.manage'];
+  const permissions = options.permissions ?? ['inventory.read', 'warehouses.manage'];
   const hasAllWarehousesAccess = options.hasAllWarehousesAccess ?? true;
   const warehouseIds = options.warehouseIds ?? state.warehouses.map(({ id }) => id);
+  const scopedIds = new Set(warehouseIds);
   const getReplies = [...(options.getReplies ?? [])];
   const writeReplies = [...(options.writeReplies ?? [])];
   const requests: LoggedRequest[] = [];
@@ -71,7 +72,9 @@ function open(path = BASE, options: MockOptions = {}) {
       if (url.pathname === '/api/v1/warehouses' && method === 'GET') {
         const reply = getReplies.shift();
         if (reply) return reply();
-        return Response.json(state.warehouses);
+        return Response.json(
+          state.warehouses.filter(({ id }) => hasAllWarehousesAccess || scopedIds.has(id)),
+        );
       }
       if (url.pathname === '/api/v1/warehouses' && method === 'POST') {
         writes.push(entry);
@@ -85,21 +88,26 @@ function open(path = BASE, options: MockOptions = {}) {
           address: payload.address.trim(),
         });
         state.warehouses = [...state.warehouses, created];
-        return Response.json(created);
+        scopedIds.add(created.id);
+        return Response.json(created, {
+          status: 201,
+          headers: { Location: '/api/v1/warehouses/' + created.id },
+        });
       }
-      if (url.pathname.startsWith('/api/v1/warehouses/') && method === 'PUT') {
+      if (url.pathname.startsWith('/api/v1/warehouses/')) {
+        const [, , , , id, action] = url.pathname.split('/');
+        const existing = state.warehouses.find((warehouse) => warehouse.id === id);
+        if (!existing) return new Response(null, { status: 404 });
+        if (method === 'GET') return Response.json(existing);
         writes.push(entry);
         const reply = writeReplies.shift();
         if (reply) return reply();
-        const id = decodeURIComponent(url.pathname.split('/').pop() ?? '');
-        const existing = state.warehouses.find((warehouse) => warehouse.id === id);
-        if (!existing)
-          return Response.json({ detail: 'Warehouse was not found.' }, { status: 404 });
-        const payload = body as { name: string; address: string };
         const updated: Warehouse = {
           ...existing,
-          name: payload.name.trim(),
-          address: payload.address.trim(),
+          version: existing.version + 1,
+          ...(method === 'PUT'
+            ? (body as { name: string; address: string })
+            : { status: action === 'activate' ? 'Active' : 'Inactive' }),
         };
         state.warehouses = state.warehouses.map((warehouse) =>
           warehouse.id === id ? updated : warehouse,
@@ -210,10 +218,10 @@ describe('warehouse administration', () => {
     expect(screen.getByRole('combobox', { name: 'Estado' })).toHaveValue('Inactive');
   });
 
-  it('only shows warehouses in the user scope and hides write actions without users.manage', async () => {
+  it('only shows warehouses in the user scope and hides write actions without warehouses.manage', async () => {
     open(BASE, {
       warehouses: [CENTRAL, NORTH],
-      permissions: ['inventory.read'],
+      permissions: ['warehouses.read', 'users.manage'],
       hasAllWarehousesAccess: false,
       warehouseIds: [CENTRAL.id],
     });
@@ -233,8 +241,23 @@ describe('warehouse administration', () => {
     expect(within(dialog).queryByRole('button', { name: 'Crear bodega' })).toBeNull();
   });
 
-  it('shows a 403 page for a direct route without inventory.read and a 403 query error', async () => {
-    const first = open(BASE, { permissions: ['products.read'] });
+  it.each([CENTRAL, NORTH])(
+    'hides status actions on direct edit URLs for read-only users ($status)',
+    async (warehouse) => {
+      open(BASE + '?warehouse=' + warehouse.id, {
+        warehouses: [warehouse],
+        permissions: ['warehouses.read', 'users.manage'],
+      });
+      const dialog = await screen.findByRole('dialog', { name: 'Editar bodega' });
+      expect(within(dialog).getByRole('alert')).toHaveTextContent(
+        'No tienes permisos para administrar bodegas.',
+      );
+      expect(within(dialog).queryByRole('button', { name: /activar bodega/i })).toBeNull();
+    },
+  );
+
+  it('shows a 403 page for a direct route without warehouse read permission and a 403 query error', async () => {
+    const first = open(BASE, { permissions: ['warehouses.manage'] });
     expect(await screen.findByRole('heading', { name: '403 · Acceso denegado' })).toBeVisible();
     expect(first.requests.some(({ pathname }) => pathname === '/api/v1/warehouses')).toBe(false);
     first.unmount();
@@ -288,7 +311,12 @@ describe('warehouse administration', () => {
       address: 'Calle 5',
     });
     state.warehouses = [...state.warehouses, created];
-    finish(Response.json(created));
+    finish(
+      Response.json(created, {
+        status: 201,
+        headers: { Location: '/api/v1/warehouses/' + created.id },
+      }),
+    );
 
     expect(await screen.findByText('Se creó la bodega NORTE.')).toHaveAttribute('role', 'status');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -297,6 +325,20 @@ describe('warehouse administration', () => {
     expect(await screen.findByRole('option', { name: 'Bodega Norte' })).toBeVisible();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['warehouse-scope'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['inventory'] });
+  });
+
+  it('shows a created warehouse granted by the API to a limited account without signing in again', async () => {
+    const { user, requests } = open(BASE + '?new=1', {
+      permissions: ['warehouses.read', 'warehouses.manage'],
+      hasAllWarehousesAccess: false,
+      warehouseIds: [CENTRAL.id],
+    });
+    const dialog = await fillCreate(user, { code: 'NEW', name: 'Nuevo almacén' });
+    await user.click(within(dialog).getByRole('button', { name: 'Crear bodega' }));
+    expect(await screen.findByText('Se creó la bodega NEW.')).toBeVisible();
+    expect(await screen.findByRole('cell', { name: 'Nuevo almacén' })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Nuevo almacén' })).toBeVisible();
+    expect(requests.filter(({ pathname }) => pathname === '/api/v1/users/me')).toHaveLength(1);
   });
 
   it('edits a warehouse from a URL deep link, keeps code read-only and sends PUT payload', async () => {
@@ -324,7 +366,7 @@ describe('warehouse administration', () => {
         method: 'PUT',
         pathname: '/api/v1/warehouses/' + CENTRAL.id,
         search: '',
-        body: { name: 'Central Renovada', address: 'Calle 9' },
+        body: { name: 'Central Renovada', address: 'Calle 9', version: CENTRAL.version },
       },
     ]);
     expect(await screen.findByRole('cell', { name: 'Central Renovada' })).toBeVisible();
@@ -360,15 +402,14 @@ describe('warehouse administration', () => {
     expect(writes).toHaveLength(0);
   });
 
-  it('maps 409 duplicate code and concurrency failures to localized messages and keeps values', async () => {
+  it('maps a duplicate code to the field and keeps the draft', async () => {
     const { user, writes } = open(BASE + '?new=1', {
       writeReplies: [
         () =>
           Response.json(
-            { detail: "A warehouse with code 'NORTE' already exists." },
+            { code: 'conflict.duplicate', details: { field: 'code' }, detail: 'private' },
             { status: 409 },
           ),
-        () => Response.json({ detail: 'Concurrency conflict.' }, { status: 409 }),
       ],
     });
     const dialog = await fillCreate(user, {
@@ -379,18 +420,125 @@ describe('warehouse administration', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Crear bodega' }));
     const code = within(dialog).getByRole('textbox', { name: 'Código' });
     await waitFor(() => expect(code).toHaveFocus());
-    expect(code).toHaveAccessibleDescription('Ya existe una bodega con ese código.');
-    expect(within(dialog).queryByText(/already exists/)).toBeNull();
+    expect(code).toHaveAccessibleDescription('Ya hay una bodega con este valor.');
+    expect(within(dialog).queryByText('private')).toBeNull();
     expect(within(dialog).getByRole('textbox', { name: 'Nombre' })).toHaveValue('Bodega Norte');
+    expect(writes).toHaveLength(1);
+  });
 
-    await user.click(within(dialog).getByRole('button', { name: 'Crear bodega' }));
-    const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent(
-      'Otra operación modificó los datos. Recarga la página e inténtalo de nuevo.',
+  it('keeps a stale edit visible until the latest warehouse is fetched and reset', async () => {
+    const { user, state, writes, requests } = open(BASE + '?warehouse=' + CENTRAL.id, {
+      writeReplies: [
+        () => Response.json({ code: 'concurrency.conflict', detail: 'private' }, { status: 409 }),
+      ],
+    });
+    const name = await screen.findByRole('textbox', { name: 'Nombre' });
+    await user.clear(name);
+    await user.type(name, 'Borrador');
+    state.warehouses = [{ ...CENTRAL, name: 'Cambio externo', version: 0 }];
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Otra persona cambió este registro.',
     );
-    await waitFor(() => expect(alert).toHaveFocus());
-    expect(within(dialog).queryByText('Concurrency conflict.')).toBeNull();
-    expect(writes).toHaveLength(2);
+    expect(name).toHaveValue('Borrador');
+    expect(writes[0]?.body).toMatchObject({ version: CENTRAL.version });
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
+    const reload = screen.getByRole('button', { name: 'Recargar última versión' });
+    expect(reload).toHaveAccessibleDescription(
+      'Al recargar, se reemplazarán los cambios sin guardar.',
+    );
+    await user.click(reload);
+    await waitFor(() => expect(name).toHaveValue('Cambio externo'));
+    expect(requests).toContainEqual({
+      method: 'GET',
+      pathname: '/api/v1/warehouses/' + CENTRAL.id,
+      search: '',
+      body: undefined,
+    });
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    expect(await screen.findByText('Se actualizó la bodega CENT.')).toBeVisible();
+    expect(writes[1]?.body).toMatchObject({ version: 0 });
+  });
+
+  it('requires keyboard confirmation to deactivate and uses the new version to activate again', async () => {
+    const { user, writes, client } = open(BASE + '?warehouse=' + CENTRAL.id);
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const deactivate = await screen.findByRole('button', { name: 'Desactivar bodega' });
+    await user.click(deactivate);
+    const confirmation = await screen.findByRole('alertdialog');
+    expect(confirmation).toHaveAccessibleDescription(
+      /dejará de estar disponible para nuevos movimientos/,
+    );
+    expect(within(confirmation).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(deactivate).toHaveFocus());
+    expect(writes).toHaveLength(0);
+    await user.keyboard('{Enter}');
+    await screen.findByRole('alertdialog');
+    await user.tab();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('Se desactivó la bodega CENT.')).toBeVisible();
+    expect(await screen.findByRole('option', { name: 'Central (Inactiva)' })).toBeVisible();
+
+    await user.click(screen.getByRole('link', { name: 'Editar Central' }));
+    await user.click(await screen.findByRole('button', { name: 'Activar bodega' }));
+    expect(await screen.findByText('Se activó la bodega CENT.')).toBeVisible();
+    expect(await screen.findByRole('option', { name: 'Central' })).toBeVisible();
+    expect(writes.map(({ pathname, body, method }) => ({ pathname, body, method }))).toEqual([
+      {
+        pathname: '/api/v1/warehouses/' + CENTRAL.id + '/deactivate',
+        method: 'POST',
+        body: { version: CENTRAL.version },
+      },
+      {
+        pathname: '/api/v1/warehouses/' + CENTRAL.id + '/activate',
+        method: 'POST',
+        body: { version: CENTRAL.version + 1 },
+      },
+    ]);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['warehouse-scope'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['inventory'] });
+  });
+
+  it('links to warehouse stock after has_stock and offers reload after a status conflict', async () => {
+    const { user, state, writes } = open(BASE + '?warehouse=' + CENTRAL.id, {
+      writeReplies: [
+        () =>
+          Response.json(
+            {
+              code: 'warehouse.has_stock',
+              details: { warehouseId: CENTRAL.id },
+              detail: 'private',
+            },
+            { status: 409 },
+          ),
+        () => Response.json({ code: 'concurrency.conflict' }, { status: 409 }),
+      ],
+    });
+    async function deactivate() {
+      await user.click(await screen.findByRole('button', { name: 'Desactivar bodega' }));
+      await user.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Desactivar bodega',
+        }),
+      );
+    }
+    await deactivate();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/aún tiene existencias o reservas/);
+    expect(screen.getByRole('link', { name: 'Ver existencias de esta bodega' })).toHaveAttribute(
+      'href',
+      '/inventory/stock?warehouseId=' + CENTRAL.id,
+    );
+    expect(screen.queryByText('private')).toBeNull();
+    state.warehouses = [{ ...CENTRAL, name: 'Edición externa', version: 888 }];
+    await deactivate();
+    await user.click(await screen.findByRole('button', { name: 'Recargar última versión' }));
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Nombre' })).toHaveValue('Edición externa'),
+    );
+    await deactivate();
+    expect(await screen.findByText('Se desactivó la bodega CENT.')).toBeVisible();
+    expect(writes[2]?.body).toEqual({ version: 888 });
   });
 
   it.each([400, 422])('maps %s field errors to the field and focuses it', async (status) => {

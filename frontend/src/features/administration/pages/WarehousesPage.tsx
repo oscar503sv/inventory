@@ -23,10 +23,10 @@ import {
   WAREHOUSE_NEW_PARAM,
 } from '../warehouses/warehouse-routes';
 import { useWarehouseScope } from '@/shared/warehouse-scope/warehouse-scope-context';
-import type { WarehouseFormMode } from '../warehouses/warehouse-form';
+import type { WarehouseFormMode, WarehouseSaveAction } from '../warehouses/warehouse-form';
 
 interface Notice {
-  kind: 'created' | 'updated';
+  kind: 'created' | 'updated' | 'activated' | 'deactivated';
   code: string;
 }
 
@@ -34,7 +34,7 @@ export default function WarehousesPage() {
   const { t, i18n } = useTranslation();
   const { hash } = useLocation();
   const scope = useWarehouseScope();
-  const canWrite = usePermissions().includes(permissionCodes.usersManage);
+  const canWrite = usePermissions().includes(permissionCodes.warehousesManage);
   const reducedMotion = useReducedMotion();
   const {
     search,
@@ -84,8 +84,14 @@ export default function WarehousesPage() {
     replace({ [WAREHOUSE_NEW_PARAM]: undefined, [WAREHOUSE_EDIT_PARAM]: undefined });
   }
 
-  function handleSaved(saved: Warehouse, mode: WarehouseFormMode) {
-    setNotice({ kind: mode === 'create' ? 'created' : 'updated', code: saved.code });
+  function handleSaved(saved: Warehouse, action: WarehouseSaveAction) {
+    const notices = {
+      create: 'created',
+      edit: 'updated',
+      activate: 'activated',
+      deactivate: 'deactivated',
+    } as const;
+    setNotice({ kind: notices[action], code: saved.code });
     closeDrawer();
   }
 

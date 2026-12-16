@@ -121,8 +121,11 @@
         "concurrency": "Otra operación entró en conflicto con este movimiento. Se actualizaron las existencias que se pudieron consultar. Reintenta el mismo movimiento.",
         "keyConflict": "La clave ya está asociada a otros datos. Edita el movimiento antes de volver a enviarlo.",
         "rateLimit": "Demasiadas solicitudes. Vuelve a intentarlo en unos momentos.",
-        "uncertain": "No se pudo confirmar el resultado. Reintenta este movimiento para comprobar o completar el registro."
-      }
+        "uncertain": "No se pudo confirmar el resultado. Reintenta este movimiento para comprobar o completar el registro.",
+        "inProgress": "Ya hay una solicitud en curso con esta clave. Reintenta el mismo movimiento.",
+        "warehouseInactive": "Bodega no disponible para movimientos (inactiva): {{warehouse}}. Selecciona una bodega activa."
+      },
+      "selectedWarehouse": "la bodega seleccionada"
     }
   }
 }

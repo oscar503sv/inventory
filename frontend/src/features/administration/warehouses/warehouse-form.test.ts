@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/shared/api/api-error';
 
 import {
-  classifyWarehouseFailure,
   mapWarehouseValidationErrors,
   warehouseDuplicateField,
   warehouseFormSchema,
@@ -51,38 +50,19 @@ describe('warehousePayload', () => {
 });
 
 describe('warehouse failure mapping', () => {
-  const apiError = (status: number, detail?: string) =>
-    new ApiError('http', status, detail ? { detail } : null);
-
-  it('classifies validation, duplicate, conflict and transport failures', () => {
-    expect(classifyWarehouseFailure(apiError(400))).toBe('validation');
-    expect(classifyWarehouseFailure(apiError(422))).toBe('validation');
+  it('identifies editable duplicate fields from details and maps validation keys', () => {
+    const duplicate = new ApiError('http', 409, {
+      code: 'conflict.duplicate',
+      details: { field: 'code' },
+    });
+    expect(warehouseDuplicateField(duplicate, 'create')).toBe('code');
+    expect(warehouseDuplicateField(duplicate, 'edit')).toBeUndefined();
     expect(
-      classifyWarehouseFailure(apiError(409, "A warehouse with code 'X' already exists.")),
-    ).toBe('duplicate');
-    expect(classifyWarehouseFailure(apiError(409, "A warehouse named 'X' already exists."))).toBe(
-      'conflict',
-    );
-    expect(classifyWarehouseFailure(apiError(409, 'Concurrency conflict.'))).toBe('conflict');
-    expect(classifyWarehouseFailure(apiError(403))).toBe('forbidden');
-    expect(classifyWarehouseFailure(apiError(404))).toBe('notFound');
-    expect(classifyWarehouseFailure(apiError(429))).toBe('rateLimit');
-    expect(classifyWarehouseFailure(apiError(503))).toBe('serverError');
-    expect(classifyWarehouseFailure(new ApiError('network', null, null))).toBe('network');
-    expect(classifyWarehouseFailure(new ApiError('invalid-response', 200, null))).toBe(
-      'invalidResponse',
-    );
-    expect(classifyWarehouseFailure(new Error('boom'))).toBe('unknown');
-  });
-
-  it('identifies duplicate code fields and maps validation keys', () => {
-    expect(
-      warehouseDuplicateField(apiError(409, "A warehouse with code 'X' already exists.")),
-    ).toBe('code');
-    expect(
-      warehouseDuplicateField(apiError(409, "A warehouse named 'X' already exists.")),
-    ).toBeNull();
-    expect(warehouseDuplicateField(apiError(409, 'Concurrency conflict.'))).toBeNull();
+      warehouseDuplicateField(
+        new ApiError('http', 409, { detail: 'A code already exists.' }),
+        'create',
+      ),
+    ).toBeUndefined();
     expect(mapWarehouseValidationErrors({ Code: ['x'], Name: ['y'], Id: ['z'] })).toEqual({
       fields: ['code', 'name'],
       hasUnmapped: true,

@@ -52,25 +52,33 @@
       },
       "notices": {
         "created": "Se creó la bodega {{code}}.",
-        "updated": "Se actualizó la bodega {{code}}."
+        "updated": "Se actualizó la bodega {{code}}.",
+        "activated": "Se activó la bodega {{code}}.",
+        "deactivated": "Se desactivó la bodega {{code}}."
       },
       "forbidden": "No tienes permisos para administrar bodegas.",
       "notFound": "La bodega no existe o está fuera de tu alcance.",
       "errors": {
         "codeRequired": "Ingresa un código.",
         "codeTooLong": "Usa 32 caracteres o menos.",
-        "duplicateCode": "Ya existe una bodega con ese código.",
         "nameRequired": "Ingresa un nombre.",
         "nameTooLong": "Usa 256 caracteres o menos.",
         "addressTooLong": "Usa 512 caracteres o menos.",
         "serverField": "Revisa este valor y vuelve a intentarlo.",
         "validation": "No se pudo guardar la bodega. Revisa los datos enviados.",
-        "duplicate": "Ya existe una bodega con ese código.",
+        "duplicate": "Ya hay una bodega con este valor.",
         "conflict": "Otra operación modificó los datos. Recarga la página e inténtalo de nuevo.",
         "forbidden": "No tienes permisos para administrar bodegas.",
         "notFound": "La bodega no existe o está fuera de tu alcance.",
-        "rateLimit": "Demasiadas solicitudes. Reintenta en {{seconds}} s."
-      }
+        "rateLimit": "Demasiadas solicitudes. Reintenta en {{seconds}} s.",
+        "warehouseHasStock": "La bodega aún tiene existencias o reservas. Trasládalas o ajústalas antes de desactivarla."
+      },
+      "activate": "Activar bodega",
+      "deactivate": "Desactivar bodega",
+      "deactivateTitle": "¿Desactivar {{name}}?",
+      "deactivateDescription": "La bodega dejará de estar disponible para nuevos movimientos hasta que se reactive. Se conservará su historial de movimientos.",
+      "viewStock": "Ver existencias de esta bodega",
+      "saveBeforeStatusChange": "Guarda o cancela tus cambios antes de cambiar el estado de la bodega."
     },
     "audit": {
       "title": "Auditoría",

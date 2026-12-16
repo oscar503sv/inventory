@@ -28,7 +28,7 @@ function ProductEditor({ id }: { id?: string }) {
   });
   const references = useProductReferences();
   const failed = [...(id ? [product] : []), ...Object.values(references)].find(
-    (query) => query.isError,
+    (query) => query.isError && query.data === undefined,
   );
   const isLoading =
     (Boolean(id) && product.isPending) ||

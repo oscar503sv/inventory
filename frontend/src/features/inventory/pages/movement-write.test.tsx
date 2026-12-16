@@ -18,6 +18,7 @@ import '@/features/inventory/pages/MovementsPage';
 const WAREHOUSE = WAREHOUSE_IDS.central;
 const OTHER_WAREHOUSE = WAREHOUSE_IDS.north;
 const PRODUCT = 'a93e8e93-5001-44b6-80f0-31a8990f2724';
+const SECOND_PRODUCT = '4f1e5d64-3ea5-4e1f-9d3f-9b2f7b1c0a11';
 const USER = '971bd938-7970-40d6-8c8d-e1be4734f238';
 const BASE = '/inventory/movements';
 
@@ -42,7 +43,12 @@ function result(status: number, kind: MovementType = 'Entry') {
 function open(
   path = BASE + '/new-entry',
   replies: Array<() => Response | Promise<Response>> = [],
-  options?: { canTransfer?: boolean; failsRefresh?: boolean },
+  options?: {
+    canTransfer?: boolean;
+    failsRefresh?: boolean;
+    isOtherInactive?: boolean;
+    warehouseReadOnly?: boolean;
+  },
 ) {
   const writes: unknown[] = [];
   let refreshes = 0;
@@ -66,7 +72,7 @@ function open(
             userName: 'tester',
             fullName: 'Test',
             permissions: [
-              'inventory.read',
+              options?.warehouseReadOnly ? 'warehouses.read' : 'inventory.read',
               'inventory.entry.create',
               'inventory.exit.create',
               'inventory.adjust.create',
@@ -83,6 +89,7 @@ function open(
               code: 'OTRA',
               name: 'Otra bodega',
               address: 'Calle 2',
+              status: options?.isOtherInactive ? 'Inactive' : 'Active',
             }),
           ]);
         default:
@@ -135,6 +142,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   accessTokenStore.clear();
   sessionStorage.clear();
@@ -169,13 +177,16 @@ describe('movement write flows', () => {
     expect(writes[0]).not.toEqual(writes[1]);
   });
 
-  it.each(['network', 503, 409] as const)(
+  it.each(['network', 503, 'concurrency.conflict', 'idempotency.in_progress'] as const)(
     'keeps payload and UUID on %s and handles a replay in English',
     async (failure) => {
       const { user, writes, client } = open(undefined, [
         () => {
           if (failure === 'network') throw new TypeError('offline');
-          return Response.json({ detail: 'private' }, { status: failure });
+          return Response.json(
+            { detail: 'private', code: typeof failure === 'string' ? failure : undefined },
+            { status: typeof failure === 'number' ? failure : 409 },
+          );
         },
         () => result(200),
       ]);
@@ -184,8 +195,12 @@ describe('movement write flows', () => {
       await user.click(screen.getByRole('button', { name: 'Registrar movimiento' }));
       const alert = await screen.findByRole('alert');
       expect(alert).toHaveFocus();
-      if (failure === 409)
+      if (failure === 'concurrency.conflict') {
+        expect(alert).toHaveTextContent('Otra operación entró en conflicto');
         expect(invalidate).toHaveBeenCalledWith({ queryKey: ['inventory', 'stock'] });
+      }
+      if (failure === 'idempotency.in_progress')
+        expect(alert).toHaveTextContent('Ya hay una solicitud en curso con esta clave.');
       expect(screen.queryByText('private')).toBeNull();
       expect(screen.getByRole('textbox', { name: 'Cantidad' })).toBeDisabled();
       await user.selectOptions(screen.getByRole('combobox', { name: 'Idioma' }), 'en');
@@ -197,11 +212,7 @@ describe('movement write flows', () => {
 
   it('only rotates a rejected UUID after the canonical payload changes', async () => {
     const { user, writes } = open(undefined, [
-      () =>
-        Response.json(
-          { detail: 'This idempotency key was already used with a different request.' },
-          { status: 409 },
-        ),
+      () => Response.json({ code: 'idempotency.key_conflict', detail: 'private' }, { status: 409 }),
     ]);
     await fill(user);
     await user.click(screen.getByRole('button', { name: 'Registrar movimiento' }));
@@ -240,29 +251,105 @@ describe('movement write flows', () => {
     [400, 'mystery', /Revisa las líneas/],
     [403, 'private', /No tienes permiso/],
     [404, 'Warehouse was not found.', /No se encontró una bodega seleccionada/],
-    [422, 'Insufficient available stock.', /existencias disponibles no cubren/],
-    [429, 'private', /Reintenta en 1 s/],
   ] as const)('localizes form alert for %s (%s)', async (status, detail, message) => {
-    const { user, writes } = open(undefined, [
-      () =>
-        Response.json(
-          { detail },
-          { status, headers: status === 429 ? { 'Retry-After': '1' } : undefined },
-        ),
-    ]);
+    const { user } = open(undefined, [() => Response.json({ detail }, { status })]);
     await fill(user);
     await user.click(screen.getByRole('button', { name: 'Registrar movimiento' }));
     expect(
       (await screen.findAllByRole('alert')).some((node) => message.test(node.textContent ?? '')),
     ).toBe(true);
-    if (status === 429) {
-      expect(screen.getByRole('button', { name: 'Registrar movimiento' })).toBeDisabled();
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 1100));
-      });
-      expect(screen.getByRole('button', { name: 'Registrar movimiento' })).toBeEnabled();
-      await user.click(screen.getByRole('button', { name: 'Registrar movimiento' }));
-      await waitFor(() => expect(writes).toEqual([writes[0], writes[0]]));
+  });
+
+  it('honors Retry-After and retains the payload and UUID', async () => {
+    let finish!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const { user, writes } = open(undefined, [() => pending]);
+    await fill(user);
+    await user.click(screen.getByRole('button', { name: 'Registrar movimiento' }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+
+    vi.useFakeTimers();
+    await act(async () => {
+      finish(
+        Response.json({ code: 'rate_limited' }, { status: 429, headers: { 'Retry-After': '1' } }),
+      );
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Reintenta en 1 s');
+    const register = screen.getByRole('button', { name: 'Registrar movimiento' });
+    expect(register).toBeDisabled();
+
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(register).toBeEnabled();
+    vi.useRealTimers();
+
+    await user.click(register);
+    await waitFor(() => expect(writes).toEqual([writes[0], writes[0]]));
+  });
+
+  it('marks only the line identified by stock.insufficient details.productId', async () => {
+    const { user } = open(BASE + '/new-exit', [
+      () =>
+        Response.json(
+          {
+            code: 'stock.insufficient',
+            details: { productId: SECOND_PRODUCT, warehouseId: WAREHOUSE },
+            detail: 'private',
+          },
+          { status: 422 },
+        ),
+    ]);
+    await fill(user, '10');
+    await user.click(screen.getByRole('button', { name: 'Agregar línea' }));
+    const second = within(screen.getByRole('group', { name: 'Línea 2' }));
+    await user.type(second.getByRole('textbox', { name: 'ID de producto' }), SECOND_PRODUCT);
+    await user.type(second.getByRole('textbox', { name: 'Cantidad' }), '20');
+    await user.click(screen.getByRole('button', { name: 'Registrar movimiento' }));
+    const quantity = second.getByRole('textbox', { name: 'Cantidad' });
+    await waitFor(() => expect(quantity).toHaveAttribute('aria-invalid', 'true'));
+    expect(quantity).toHaveAccessibleDescription(/existencias disponibles no cubren/);
+    expect(
+      within(screen.getByRole('group', { name: 'Línea 1' })).getByRole('textbox', {
+        name: 'Cantidad',
+      }),
+    ).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.queryByText('private')).toBeNull();
+  });
+
+  it('names the inactive warehouse if its state changed after it was picked', async () => {
+    const { user, client } = open(undefined, [
+      () =>
+        Response.json(
+          {
+            code: 'warehouse.inactive',
+            details: { warehouseId: WAREHOUSE },
+            detail: 'private',
+          },
+          { status: 422 },
+        ),
+    ]);
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    await fill(user);
+    await user.click(screen.getByRole('button', { name: 'Registrar movimiento' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Bodega no disponible.*Central/);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['warehouse-scope'] });
+    expect(screen.getByRole('textbox', { name: 'Cantidad' })).toHaveValue('1,25');
+    expect(screen.queryByText('private')).toBeNull();
+  });
+
+  it('excludes inactive warehouses from source and destination with warehouses.read alone', async () => {
+    const { user } = open(BASE + '/new-transfer', [], {
+      canTransfer: true,
+      isOtherInactive: true,
+      warehouseReadOnly: true,
+    });
+    for (const label of ['Bodega de origen', 'Bodega de destino']) {
+      await user.click(await screen.findByRole('button', { name: new RegExp('^' + label + ' ') }));
+      const list = within(await screen.findByRole('listbox', { name: label }));
+      expect(await list.findByRole('option', { name: 'Central' })).toBeVisible();
+      expect(list.queryByRole('option', { name: 'Otra bodega' })).toBeNull();
+      await user.keyboard('{Escape}');
     }
   });
 

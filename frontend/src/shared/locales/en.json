@@ -108,5 +108,10 @@
     "search": "Search…",
     "loadMore": "Load more",
     "clearSelection": "Clear {{label}} selection"
+  },
+  "editConflict": {
+    "message": "Someone else changed this record. Reload the latest version to continue.",
+    "warning": "Reloading replaces your unsaved edits.",
+    "reload": "Reload latest"
   }
 }

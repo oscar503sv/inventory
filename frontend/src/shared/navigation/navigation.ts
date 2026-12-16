@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
-import { permissionCodes } from '@/shared/auth/permissions';
+import { canReadWarehouses, permissionCodes } from '@/shared/auth/permissions';
 import type { PermissionCode } from '@/shared/auth/permissions';
 
 export type NavigationSectionId = 'operation' | 'catalog' | 'administration';
@@ -125,7 +125,7 @@ export const navigationSections: readonly NavigationSection[] = [
         path: '/administration/warehouses',
         labelKey: 'nav.items.warehouses',
         icon: Warehouse,
-        requiredPermission: permissionCodes.inventoryRead,
+        requiredPermission: permissionCodes.warehousesRead,
       },
       {
         id: 'audit',
@@ -153,7 +153,9 @@ export function filterNavigationByPermissions(
       return [];
     }
 
-    const items = section.items.filter((item) => granted.has(item.requiredPermission));
+    const items = section.items.filter((item) =>
+      hasPagePermission(permissions, item.requiredPermission),
+    );
     return items.length > 0 ? [{ ...section, items }] : [];
   });
 }
@@ -169,4 +171,13 @@ export function findNavigationMatch(pathname: string): NavigationMatch | null {
     if (item) return { section, item };
   }
   return null;
+}
+
+export function hasPagePermission(
+  permissions: readonly string[],
+  requiredPermission: PermissionCode,
+) {
+  return requiredPermission === permissionCodes.warehousesRead
+    ? canReadWarehouses(permissions)
+    : permissions.includes(requiredPermission);
 }

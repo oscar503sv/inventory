@@ -17,12 +17,6 @@ import { CATALOG_FIELD_ERRORS, CATALOG_INPUT_CLASS } from './catalog-form-config
 
 const UNIT_FIELDS = ['name', 'code'] as const;
 const DESCRIBED_FIELDS = ['name', 'description'] as const;
-const CONFLICTS = {
-  categories: { field: 'name', code: 'duplicate_name', detail: /^A category named /i },
-  brands: { field: 'name', code: 'duplicate_name', detail: /^A brand named /i },
-  units: { field: 'code', code: 'duplicate_code', detail: /^A unit of measure with code /i },
-} as const;
-
 export function CatalogCreateForm({
   kind,
   onCancel,
@@ -66,7 +60,7 @@ export function CatalogCreateForm({
       await mutation.mutateAsync(values);
       onCreated();
     } catch (error) {
-      handleError(error, [CONFLICTS[kind]]);
+      handleError(error);
     }
   }
 

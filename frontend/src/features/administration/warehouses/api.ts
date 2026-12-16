@@ -24,9 +24,26 @@ export function createWarehouse(input: CreateWarehouseInput) {
   return apiRequest('/api/v1/warehouses', warehouseSchema, { method: 'POST', body: input });
 }
 
-export function updateWarehouse(id: string, input: WarehouseInput) {
-  return apiRequest('/api/v1/warehouses/' + encodeURIComponent(id), warehouseSchema, {
+function warehousePath(id: string) {
+  return '/api/v1/warehouses/' + encodeURIComponent(id);
+}
+
+export function getWarehouse(id: string) {
+  return apiRequest(warehousePath(id), warehouseSchema);
+}
+
+export function updateWarehouse(id: string, input: WarehouseInput & { version: number }) {
+  return apiRequest(warehousePath(id), warehouseSchema, {
     method: 'PUT',
     body: input,
+  });
+}
+
+export type WarehouseStatusAction = 'activate' | 'deactivate';
+
+export function changeWarehouseStatus(id: string, action: WarehouseStatusAction, version: number) {
+  return apiRequest(warehousePath(id) + '/' + action, warehouseSchema, {
+    method: 'POST',
+    body: { version },
   });
 }

@@ -3,6 +3,8 @@ export const permissionCodes = {
   productsCreate: 'products.create',
   productsUpdate: 'products.update',
   productsDelete: 'products.delete',
+  warehousesRead: 'warehouses.read',
+  warehousesManage: 'warehouses.manage',
   inventoryRead: 'inventory.read',
   inventoryEntryCreate: 'inventory.entry.create',
   inventoryExitCreate: 'inventory.exit.create',
@@ -23,3 +25,12 @@ export const permissionCodes = {
 } as const;
 
 export type PermissionCode = (typeof permissionCodes)[keyof typeof permissionCodes];
+
+export const WAREHOUSE_READ_PERMISSIONS = [
+  permissionCodes.warehousesRead,
+  permissionCodes.inventoryRead,
+] as const;
+
+export function canReadWarehouses(permissions: readonly string[]) {
+  return WAREHOUSE_READ_PERMISSIONS.some((permission) => permissions.includes(permission));
+}

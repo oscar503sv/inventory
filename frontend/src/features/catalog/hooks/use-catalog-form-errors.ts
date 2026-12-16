@@ -17,10 +17,7 @@ export function useCatalogFormErrors<T extends FieldValues>(
     if (first) form.setFocus(first);
   }
 
-  function handleError(
-    error: unknown,
-    conflicts: ReadonlyArray<{ field: FieldPath<T>; detail: RegExp; code: string }>,
-  ) {
+  function handleError(error: unknown) {
     const failure = classifyApiFailure(error);
     if (failure === 'validation' && error instanceof ApiError) {
       const paths = Object.keys(error.problem?.errors ?? {}).map((key) =>
@@ -33,16 +30,14 @@ export function useCatalogFormErrors<T extends FieldValues>(
       }
     }
 
-    if (failure === 'conflict' && error instanceof ApiError) {
-      // The API currently reports duplicate keys using English detail text.
-      const match = conflicts.find(
-        ({ code, detail }) =>
-          error.problem?.code === code || detail.test(error.problem?.detail ?? ''),
-      );
-      if (match) {
-        form.setError(match.field, { type: 'server', message: 'duplicate' });
+    if (failure === 'duplicate' && error instanceof ApiError) {
+      const field = fields.find((name) => name === error.details?.field);
+      if (field) {
+        form.setError(field, { type: 'server', message: 'duplicate' });
         return;
       }
+    }
+    if (failure === 'conflict' || failure === 'duplicate') {
       form.setError('root', { message: t('catalog.errors.conflict') });
       return;
     }

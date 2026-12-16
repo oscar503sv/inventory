@@ -8,24 +8,24 @@ import type { MovementFormValues } from './movement-form';
 
 export function classifyMovementFailure(error: unknown) {
   if (!(error instanceof ApiError) || error.kind !== 'http') return 'uncertain';
-  const { status, problem } = error;
-  const { code, detail } = problem ?? {};
-
-  // The v1 API uses fixed detail strings for these cases and does not yet send machine-readable codes.
-  if (status === 409) {
-    return code === 'idempotency_key_reused' ||
-      detail === 'This idempotency key was already used with a different request.'
-      ? 'keyConflict'
-      : 'concurrency';
+  const { status, code, problem } = error;
+  switch (code) {
+    case 'idempotency.key_conflict':
+      return 'keyConflict';
+    case 'idempotency.in_progress':
+      return 'inProgress';
+    case 'concurrency.conflict':
+      return 'concurrency';
+    case 'stock.insufficient':
+      return 'insufficient';
+    case 'warehouse.inactive':
+      return 'warehouseInactive';
   }
-  if (
-    status === 422 &&
-    (code === 'insufficient_stock' || detail === 'Insufficient available stock.')
-  )
-    return 'insufficient';
   if (status === 400 || status === 422) return 'validation';
   if (status === 401) return 'sessionExpired';
   if (status === 403) return 'forbidden';
+  // not_found has no resource discriminator. Keep this fallback for existing v1 responses.
+  const detail = problem?.detail;
   if (status === 404)
     return /^Product\b/i.test(detail ?? '')
       ? 'productMissing'
@@ -59,8 +59,8 @@ export function movementErrorField(
   return `lines.${Number(match[1])}.${field}`;
 }
 
-export function problemProductId(error: ApiError) {
-  if (error.problem?.productId) return error.problem.productId;
-  const id = error.problem?.detail?.match(/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/i)?.[0];
+export function missingProductId(error: ApiError) {
+  // The v1 not_found response includes the missing resource ID only in its detail.
+  const id = error.problem?.detail?.match(/^Product '([^']+)' was not found\.$/i)?.[1];
   return inventoryId.safeParse(id).data;
 }

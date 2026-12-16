@@ -28,6 +28,7 @@ const PRODUCT = {
   unitOfMeasureId: '971bd938-7970-40d6-8c8d-e1be4734f238',
   minimumStock: 1.25,
   isActive: true,
+  version: 4_294_967_295,
 };
 const BASE = '/catalog/products';
 const PRODUCT_API = '/api/v1/products';
@@ -125,7 +126,7 @@ function open(
   const client = createQueryClient();
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   render(<App appRouter={router} client={client} />);
-  return { user, client, router, reads, writes };
+  return { user, client, router, reads, writes, product };
 }
 
 async function choose(user: ReturnType<typeof userEvent.setup>, label: string, option: string) {
@@ -232,10 +233,13 @@ describe('product catalog', () => {
       expect(invalidate).toHaveBeenCalledWith({ queryKey });
   });
 
-  it('maps duplicate SKU to its field in English', async () => {
+  it.each(['sku', 'code'])('maps a duplicate %s to its field in English', async (field) => {
     const { user } = open(BASE + '/new', {
       productReplies: [
-        Response.json({ detail: "A product with SKU 'NEW-01' already exists." }, { status: 409 }),
+        Response.json(
+          { code: 'conflict.duplicate', details: { field }, detail: 'Private backend message' },
+          { status: 409 },
+        ),
       ],
     });
     await screen.findByRole('button', { name: 'Guardar' });
@@ -246,7 +250,10 @@ describe('product catalog', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'A record with this value already exists.',
     );
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'SKU' })).toHaveFocus());
+    const duplicate = screen.getByRole('textbox', { name: field === 'sku' ? 'SKU' : 'Code' });
+    await waitFor(() => expect(duplicate).toHaveFocus());
+    expect(duplicate).toHaveAccessibleDescription('A record with this value already exists.');
+    expect(screen.queryByText('Private backend message')).toBeNull();
   });
 
   it('edits mutable fields and maps a 422 field error before retrying', async () => {
@@ -277,11 +284,46 @@ describe('product catalog', () => {
         name: 'Taladro editado',
         description: '',
         minimumStock: 5.5,
+        version: PRODUCT.version,
         categoryId: PRODUCT.categoryId,
         brandId: PRODUCT.brandId,
         unitOfMeasureId: PRODUCT.unitOfMeasureId,
       },
     });
+  });
+
+  it('retains the edit and its original version until latest is explicitly reloaded', async () => {
+    const { user, product, writes, reads, client } = open(BASE + '/' + PRODUCT.id + '/edit', {
+      productReplies: [
+        Response.json({ code: 'concurrency.conflict', detail: 'private' }, { status: 409 }),
+      ],
+    });
+    const name = await screen.findByRole('textbox', { name: 'Nombre' });
+    await user.clear(name);
+    await user.type(name, 'Borrador');
+    Object.assign(product, { name: 'Cambio externo', version: 0 });
+    await act(() => client.invalidateQueries({ queryKey: [...productKeys.editor, PRODUCT.id] }));
+    expect(name).toHaveValue('Borrador');
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Otra persona cambió este registro.',
+    );
+    expect(name).toHaveValue('Borrador');
+    expect(writes[0]?.body).toMatchObject({ version: PRODUCT.version });
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    const reload = screen.getByRole('button', { name: 'Recargar última versión' });
+    expect(reload).toHaveAccessibleDescription(
+      'Al recargar, se reemplazarán los cambios sin guardar.',
+    );
+    const readCount = reads.length;
+    await user.click(reload);
+    await waitFor(() => expect(name).toHaveValue('Cambio externo'));
+    expect(reads.slice(readCount).map(({ pathname }) => pathname)).toContain(
+      PRODUCT_API + '/' + PRODUCT.id,
+    );
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Producto actualizado.')).toBeVisible();
+    expect(writes[1]?.body).toMatchObject({ version: 0 });
   });
 
   it('requires confirmation and refreshes the active badge after deactivation', async () => {
@@ -359,10 +401,7 @@ describe('product catalog', () => {
   it('creates a category, maps duplicate names, refreshes the list and restores focus', async () => {
     const { user, client, writes } = open('/catalog/categories', {
       categoryReplies: [
-        Response.json(
-          { detail: "A category named 'Herramientas' already exists." },
-          { status: 409 },
-        ),
+        Response.json({ code: 'conflict.duplicate', details: { field: 'name' } }, { status: 409 }),
       ],
     });
     const invalidate = vi.spyOn(client, 'invalidateQueries');

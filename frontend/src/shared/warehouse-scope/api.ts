@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { apiRequest } from '@/shared/api/client';
+import { versionSchema } from '@/shared/api/schemas';
 
 export const WAREHOUSE_SCOPE_QUERY_KEY = ['warehouse-scope'] as const;
 export const WAREHOUSE_STATUSES = ['Active', 'Inactive'] as const;
@@ -13,6 +14,7 @@ export const warehouseSchema = z.object({
   name: z.string(),
   address: z.string(),
   status: warehouseStatusSchema,
+  version: versionSchema,
 });
 const warehouseListSchema = z.array(warehouseSchema);
 

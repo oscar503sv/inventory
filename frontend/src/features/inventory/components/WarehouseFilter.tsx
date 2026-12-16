@@ -34,6 +34,11 @@ export function WarehouseFilter({
     )
     .map(({ id, name }) => ({ id, label: name }));
 
+  const selectedLabel =
+    isActive && selected?.status === 'Inactive'
+      ? t('warehouse.inactiveOption', { name: selected.name })
+      : (selected?.name ?? id);
+
   return (
     <SearchPicker
       {...pickerField}
@@ -41,7 +46,7 @@ export function WarehouseFilter({
       placeholder={t(
         isRequired ? 'inventory.filters.chooseWarehouse' : 'inventory.filters.allWarehouses',
       )}
-      value={id ? { id, label: selected?.name ?? id } : undefined}
+      value={id ? { id, label: selectedLabel ?? id } : undefined}
       options={search === term ? options : []}
       query={query}
       onQuery={setQuery}

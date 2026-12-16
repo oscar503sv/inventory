@@ -12,6 +12,7 @@ export function warehouseFixture(overrides: WarehouseOverrides): Warehouse {
     code: 'CENT',
     address: 'Calle 1',
     status: 'Active',
+    version: 17,
     ...overrides,
   };
 }

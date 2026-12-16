@@ -1,8 +1,7 @@
 import { z } from 'zod';
 
 import { ApiError } from '@/shared/api/api-error';
-import { classifyApiFailure } from '@/shared/api/api-failure';
-import type { ApiFailure } from '@/shared/api/api-failure';
+import type { WarehouseStatusAction } from './api';
 
 export const WAREHOUSE_CODE_MAX_LENGTH = 32;
 export const WAREHOUSE_NAME_MAX_LENGTH = 256;
@@ -16,6 +15,7 @@ export const warehouseFormSchema = z.object({
 
 export type WarehouseFormValues = z.infer<typeof warehouseFormSchema>;
 export type WarehouseFormMode = 'create' | 'edit';
+export type WarehouseSaveAction = WarehouseFormMode | WarehouseStatusAction;
 export type WarehouseFieldName = 'code' | 'name' | 'address';
 
 export const WAREHOUSE_FIELD_ERRORS = [
@@ -24,7 +24,7 @@ export const WAREHOUSE_FIELD_ERRORS = [
   'nameRequired',
   'nameTooLong',
   'addressTooLong',
-  'duplicateCode',
+  'duplicate',
   'serverField',
 ] as const;
 
@@ -68,20 +68,12 @@ export function mapWarehouseValidationErrors(errors: Record<string, string[]>) {
   return { fields: [...fields], hasUnmapped };
 }
 
-function isDuplicateWarehouseCode(error: ApiError) {
-  const detail = error.problem?.detail ?? '';
-  return /already exists/i.test(detail) && /\bcode\b/i.test(detail);
-}
-
-export type WarehouseFailure = ApiFailure | 'duplicate';
-
-export function classifyWarehouseFailure(error: unknown): WarehouseFailure {
-  const failure = classifyApiFailure(error);
-  if (failure === 'conflict' && error instanceof ApiError && isDuplicateWarehouseCode(error))
-    return 'duplicate';
-  return failure;
-}
-
-export function warehouseDuplicateField(error: unknown): 'code' | null {
-  return error instanceof ApiError && isDuplicateWarehouseCode(error) ? 'code' : null;
+export function warehouseDuplicateField(
+  error: unknown,
+  mode: WarehouseFormMode,
+): WarehouseFieldName | undefined {
+  if (!(error instanceof ApiError) || error.code !== 'conflict.duplicate') return;
+  const field = error.details?.field;
+  if (field === 'name' || field === 'address' || (field === 'code' && mode === 'create'))
+    return field;
 }

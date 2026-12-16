@@ -5,6 +5,9 @@ export type ApiFailure =
   | 'invalidResponse'
   | 'validation'
   | 'conflict'
+  | 'duplicate'
+  | 'concurrency'
+  | 'warehouseHasStock'
   | 'unauthorized'
   | 'forbidden'
   | 'notFound'
@@ -16,6 +19,15 @@ export function classifyApiFailure(error: unknown): ApiFailure {
   if (!(error instanceof ApiError)) return 'unknown';
   if (error.kind === 'network') return 'network';
   if (error.kind === 'invalid-response') return 'invalidResponse';
+
+  switch (error.code) {
+    case 'conflict.duplicate':
+      return 'duplicate';
+    case 'concurrency.conflict':
+      return 'concurrency';
+    case 'warehouse.has_stock':
+      return 'warehouseHasStock';
+  }
 
   switch (error.status) {
     case 400:

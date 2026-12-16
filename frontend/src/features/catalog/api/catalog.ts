@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { apiRequest, apiRequestEmpty } from '@/shared/api/client';
+import { versionSchema } from '@/shared/api/schemas';
 import {
   PRODUCTS_API_PATH,
   productPath,
@@ -21,6 +22,7 @@ const productSchema = productSummarySchema.extend({
   brandId: catalogId,
   unitOfMeasureId: catalogId,
   isActive: z.boolean(),
+  version: versionSchema,
 });
 
 export type Product = z.infer<typeof productSchema>;
@@ -53,7 +55,7 @@ export function listProducts(params: ProductListParams, signal: AbortSignal) {
   return readProductPage(params, productSchema, signal);
 }
 
-export function getProduct(id: string, signal: AbortSignal) {
+export function getProduct(id: string, signal?: AbortSignal) {
   return readProduct(id, productSchema, signal);
 }
 
@@ -61,7 +63,7 @@ export function createProduct(body: ProductUpdate & Pick<Product, 'sku' | 'code'
   return apiRequest(PRODUCTS_API_PATH, productSchema, { method: 'POST', body });
 }
 
-export function updateProduct(id: string, body: ProductUpdate) {
+export function updateProduct(id: string, body: ProductUpdate & Pick<Product, 'version'>) {
   return apiRequest(productPath(id), productSchema, {
     method: 'PUT',
     body,

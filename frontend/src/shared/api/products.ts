@@ -25,7 +25,7 @@ export function productPath(id: string) {
   return PRODUCTS_API_PATH + '/' + encodeURIComponent(id);
 }
 
-export function readProduct<T>(id: string, schema: ZodType<T>, signal: AbortSignal) {
+export function readProduct<T>(id: string, schema: ZodType<T>, signal?: AbortSignal) {
   return apiRequest(productPath(id), schema, { signal });
 }
 

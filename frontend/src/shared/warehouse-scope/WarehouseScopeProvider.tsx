@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
-import { permissionCodes } from '@/shared/auth/permissions';
+import { canReadWarehouses } from '@/shared/auth/permissions';
 import { useSession } from '@/shared/auth/session-context';
 import { readStorage, removeStorage, writeStorage } from '@/shared/lib/storage';
 
@@ -14,7 +14,7 @@ const STORAGE_KEY = 'inventory.warehouseId';
 export function WarehouseScopeProvider({ children }: { children: ReactNode }) {
   const { session } = useSession();
   const user = session.status === 'authenticated' ? session.user : null;
-  const canList = user?.permissions.includes(permissionCodes.inventoryRead) ?? false;
+  const canList = canReadWarehouses(user?.permissions ?? []);
   const [storedId, setStoredId] = useState(() => readStorage(STORAGE_KEY) || null);
 
   const query = useQuery({
@@ -25,9 +25,8 @@ export function WarehouseScopeProvider({ children }: { children: ReactNode }) {
     retry: false,
   });
 
-  const warehouses = (query.data ?? []).filter(
-    ({ id }) => user?.hasAllWarehousesAccess || user?.warehouseIds.includes(id),
-  );
+  // The list already applies the current server scope, including grants made since login.
+  const warehouses = canList ? (query.data ?? []) : [];
   const hasStoredWarehouse = storedId !== null && warehouses.some(({ id }) => id === storedId);
   const warehouseId = hasStoredWarehouse ? storedId : null;
 

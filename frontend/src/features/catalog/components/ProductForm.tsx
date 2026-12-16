@@ -1,18 +1,18 @@
 import { useEffect, useRef } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
+import { useApiErrorMessage } from '@/shared/api/use-api-error-message';
+import { ReloadConflict } from '@/shared/forms/ReloadConflict';
 import { FormField, fieldAccessibility } from '@/shared/forms/FormField';
 
-import { createProduct, updateProduct } from '../api/catalog';
 import type { Product } from '../api/catalog';
 import { useCatalogFormErrors } from '../hooks/use-catalog-form-errors';
-import { useInvalidateCatalog } from '../hooks/use-catalog-queries';
 import type { useProductReferences } from '../hooks/use-catalog-queries';
+import { useProductSubmission } from '../hooks/use-product-submission';
 import { PRODUCT_DEFAULTS, productEditSchema, productFormSchema } from '../types/catalog-forms';
 import type { ProductFormValues } from '../types/catalog-forms';
 import { PRODUCTS_ROUTE } from '../types/catalog-routes';
@@ -40,7 +40,7 @@ export function ProductForm({
   const { t } = useTranslation();
   const { search } = useLocation();
   const navigate = useNavigate();
-  const invalidate = useInvalidateCatalog();
+  const errorMessage = useApiErrorMessage();
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(product ? productEditSchema : productFormSchema),
     defaultValues: product
@@ -56,13 +56,16 @@ export function ProductForm({
   const rootError = useRef<HTMLParagraphElement>(null);
   const shouldFocus = useRef(false);
   const back = { pathname: PRODUCTS_ROUTE, search };
-  const mutation = useMutation({
-    mutationFn: ({ sku, code, minimumStock, ...fields }: ProductFormValues) => {
-      const body = { ...fields, minimumStock: Number(minimumStock.replace(',', '.')) };
-      return product ? updateProduct(product.id, body) : createProduct({ ...body, sku, code });
-    },
-    onSuccess: () => invalidate(),
-  });
+  const { save, reload, hasConflict } = useProductSubmission(
+    product,
+    form,
+    () =>
+      void navigate(back, {
+        replace: true,
+        state: { catalogNotice: product ? 'updated' : 'created' },
+      }),
+    handleError,
+  );
 
   useEffect(() => {
     if (!isSubmitting && shouldFocus.current) {
@@ -72,34 +75,23 @@ export function ProductForm({
     }
   });
 
-  async function handleSave(values: ProductFormValues) {
-    try {
-      await mutation.mutateAsync(values);
-      void navigate(back, {
-        replace: true,
-        state: { catalogNotice: product ? 'updated' : 'created' },
-      });
-    } catch (error) {
-      handleError(
-        error,
-        product ? [] : [{ field: 'sku', code: 'duplicate_sku', detail: /^A product with SKU /i }],
-      );
-    }
-  }
-
   const needsReferences = Object.values(references).some(
     (reference) => reference.data?.length === 0,
   );
   return (
     <form
       noValidate
+      aria-busy={isSubmitting || reload.isPending}
       onSubmit={(event) => {
         shouldFocus.current = true;
-        void form.handleSubmit(handleSave)(event);
+        void form.handleSubmit(save)(event);
       }}
       className="max-w-3xl space-y-4 rounded-lg border border-border bg-surface p-4 sm:p-5"
     >
-      <fieldset disabled={isSubmitting} className="grid min-w-0 gap-4 sm:grid-cols-2">
+      <fieldset
+        disabled={isSubmitting || reload.isPending}
+        className="grid min-w-0 gap-4 sm:grid-cols-2"
+      >
         <legend className="sr-only">{t('catalog.products.title')}</legend>
         <ProductIdentityFields form={form} isEditing={Boolean(product)} />
         <ProductReferenceFields control={form.control} references={references} />
@@ -140,13 +132,20 @@ export function ProductForm({
           {t('catalog.products.needsReferences')}
         </p>
       )}
+      {hasConflict && product && (
+        <ReloadConflict
+          isReloading={reload.isPending}
+          reloadError={reload.isError ? errorMessage(reload.error) : undefined}
+          onReload={() => reload.mutate(product.id)}
+        />
+      )}
       {errors.root?.message && (
         <p ref={rootError} tabIndex={-1} role="alert" className="text-sm text-destructive">
           {errors.root.message}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={isSubmitting || needsReferences}>
+        <Button type="submit" disabled={isSubmitting || needsReferences || hasConflict}>
           {t(isSubmitting ? 'catalog.actions.saving' : 'catalog.actions.save')}
         </Button>
         <Button variant="outline" asChild>
