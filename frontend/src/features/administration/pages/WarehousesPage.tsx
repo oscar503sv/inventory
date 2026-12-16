@@ -22,7 +22,7 @@ import {
   WAREHOUSE_EDIT_PARAM,
   WAREHOUSE_NEW_PARAM,
 } from '../warehouses/warehouse-routes';
-import { useWarehouseScope } from '../warehouses/warehouse-scope-context';
+import { useWarehouseScope } from '@/shared/warehouse-scope/warehouse-scope-context';
 import type { WarehouseFormMode } from '../warehouses/warehouse-form';
 
 interface Notice {

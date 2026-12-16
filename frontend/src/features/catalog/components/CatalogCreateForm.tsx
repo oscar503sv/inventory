@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
+import { FormField, fieldAccessibility } from '@/shared/forms/FormField';
 
 import { createCatalogItem } from '../api/catalog';
 import type { CatalogKind } from '../api/catalog';
@@ -12,7 +13,7 @@ import { useCatalogFormErrors } from '../hooks/use-catalog-form-errors';
 import { useInvalidateCatalog } from '../hooks/use-catalog-queries';
 import { catalogFormSchema } from '../types/catalog-forms';
 import type { CatalogFormValues } from '../types/catalog-forms';
-import { CATALOG_INPUT_CLASS, CatalogField, fieldProps } from './CatalogField';
+import { CATALOG_FIELD_ERRORS, CATALOG_INPUT_CLASS } from './catalog-form-config';
 
 const UNIT_FIELDS = ['name', 'code'] as const;
 const DESCRIBED_FIELDS = ['name', 'description'] as const;
@@ -85,19 +86,21 @@ export function CatalogCreateForm({
       <fieldset disabled={isSubmitting} className="grid min-w-0 gap-3 sm:grid-cols-2">
         <legend className="sr-only">{t(`catalog.${kind}.create`)}</legend>
         {fields.map((field) => (
-          <CatalogField
+          <FormField
             key={field}
             id={'catalog-' + field}
             label={t(`catalog.fields.${field}`)}
             error={errors[field]?.message}
+            errorNamespace="catalog.errors"
+            errorKeys={CATALOG_FIELD_ERRORS}
           >
             <input
               className={CATALOG_INPUT_CLASS}
               aria-required={field !== 'description'}
-              {...fieldProps('catalog-' + field, errors[field]?.message)}
+              {...fieldAccessibility('catalog-' + field, errors[field]?.message)}
               {...form.register(field)}
             />
-          </CatalogField>
+          </FormField>
         ))}
       </fieldset>
       {errors.root?.message && (

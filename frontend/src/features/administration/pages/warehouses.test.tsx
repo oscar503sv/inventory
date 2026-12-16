@@ -8,24 +8,14 @@ import { appRoutes } from '@/app/router';
 import { accessTokenStore } from '@/shared/api/client';
 import { createQueryClient } from '@/shared/query/query-client';
 
-import type { Warehouse } from '../warehouses/api';
+import type { Warehouse } from '@/shared/warehouse-scope/api';
+import { CENTRAL_WAREHOUSE, NORTH_WAREHOUSE, warehouseFixture } from '@/test/warehouses';
+import '@/features/administration/pages/WarehousesPage';
 
 const BASE = '/administration/warehouses';
 const USER = '971bd938-7970-40d6-8c8d-e1be4734f238';
-const CENTRAL: Warehouse = {
-  id: 'ca731534-e4a7-48eb-b766-4df1bb021699',
-  code: 'CENT',
-  name: 'Central',
-  address: 'Calle 1',
-  status: 'Active',
-};
-const NORTH: Warehouse = {
-  id: 'ccb87ee8-e19f-4018-9bc8-6d9317415805',
-  code: 'NORTE',
-  name: 'Bodega Norte',
-  address: 'Calle 2',
-  status: 'Inactive',
-};
+const CENTRAL: Warehouse = CENTRAL_WAREHOUSE;
+const NORTH: Warehouse = NORTH_WAREHOUSE;
 const NEW_ID = '11111111-1111-4111-8111-111111111111';
 
 interface MockOptions {
@@ -88,13 +78,12 @@ function open(path = BASE, options: MockOptions = {}) {
         const reply = writeReplies.shift();
         if (reply) return reply();
         const payload = body as { code: string; name: string; address: string };
-        const created: Warehouse = {
+        const created: Warehouse = warehouseFixture({
           id: NEW_ID,
           code: payload.code.trim().toUpperCase(),
           name: payload.name.trim(),
           address: payload.address.trim(),
-          status: 'Active',
-        };
+        });
         state.warehouses = [...state.warehouses, created];
         return Response.json(created);
       }
@@ -123,7 +112,7 @@ function open(path = BASE, options: MockOptions = {}) {
 
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   const client = createQueryClient();
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   const view = render(<App appRouter={router} client={client} />);
   return { user, router, client, state, requests, writes, unmount: view.unmount };
 }
@@ -183,9 +172,7 @@ describe('warehouse administration', () => {
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByRole('cell', { name: 'Central' })).toBeVisible();
     await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'zzz');
-    expect(
-      await screen.findByText('Ninguna bodega coincide con estos filtros.', {}, { timeout: 2000 }),
-    ).toBeVisible();
+    expect(await screen.findByText('Ninguna bodega coincide con estos filtros.')).toBeVisible();
   });
 
   it('renders DTO columns and status badges, filters by search and status with URL sync', async () => {
@@ -201,9 +188,7 @@ describe('warehouse administration', () => {
     expect(within(table).getAllByText(/Calle/)).toHaveLength(2);
 
     await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'norte');
-    await waitFor(() => expect(router.state.location.search).toContain('q=norte'), {
-      timeout: 2000,
-    });
+    await waitFor(() => expect(router.state.location.search).toContain('q=norte'));
     expect(within(table).queryByText('Central')).toBeNull();
     expect(within(table).getByText('Bodega Norte')).toBeVisible();
 
@@ -296,13 +281,12 @@ describe('warehouse administration', () => {
     expect(within(dialog).getByRole('button', { name: 'Guardando…' })).toBeDisabled();
     expect(within(dialog).getByRole('textbox', { name: 'Nombre' })).toBeDisabled();
 
-    const created: Warehouse = {
+    const created: Warehouse = warehouseFixture({
       id: NEW_ID,
       code: 'NORTE',
       name: 'Bodega Norte',
       address: 'Calle 5',
-      status: 'Active',
-    };
+    });
     state.warehouses = [...state.warehouses, created];
     finish(Response.json(created));
 
@@ -407,27 +391,6 @@ describe('warehouse administration', () => {
     await waitFor(() => expect(alert).toHaveFocus());
     expect(within(dialog).queryByText('Concurrency conflict.')).toBeNull();
     expect(writes).toHaveLength(2);
-  });
-
-  it('maps a duplicate name conflict to the name field', async () => {
-    const { user } = open(BASE + '?new=1', {
-      writeReplies: [
-        () =>
-          Response.json(
-            { detail: "A warehouse named 'Bodega Norte' already exists." },
-            { status: 409 },
-          ),
-      ],
-    });
-    const dialog = await fillCreate(user, {
-      code: 'norte',
-      name: 'Bodega Norte',
-      address: '',
-    });
-    await user.click(within(dialog).getByRole('button', { name: 'Crear bodega' }));
-    const name = within(dialog).getByRole('textbox', { name: 'Nombre' });
-    await waitFor(() => expect(name).toHaveFocus());
-    expect(name).toHaveAccessibleDescription('Ya existe una bodega con ese nombre.');
   });
 
   it.each([400, 422])('maps %s field errors to the field and focuses it', async (status) => {

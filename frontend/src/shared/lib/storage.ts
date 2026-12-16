@@ -14,3 +14,11 @@ export function writeStorage(key: string, value: string): void {
     // Persisting a preference is best-effort; the in-memory value still applies.
   }
 }
+
+export function removeStorage(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Removing a stale preference is best-effort; the in-memory value still applies.
+  }
+}

@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { Building2, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { useWarehouseScope } from '@/features/administration/warehouses/warehouse-scope-context';
+import { useWarehouseScope } from '@/shared/warehouse-scope/warehouse-scope-context';
 import { useApiErrorMessage } from '@/shared/api/use-api-error-message';
 
 export function WarehouseSelector() {

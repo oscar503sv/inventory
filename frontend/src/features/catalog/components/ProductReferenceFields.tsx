@@ -2,10 +2,12 @@ import { useTranslation } from 'react-i18next';
 import { Controller } from 'react-hook-form';
 import type { Control } from 'react-hook-form';
 
+import { FormField } from '@/shared/forms/FormField';
+
 import type { useProductReferences } from '../hooks/use-catalog-queries';
 import type { ProductFormValues } from '../types/catalog-forms';
 import { PRODUCT_REFERENCES } from '../types/product-references';
-import { CatalogField } from './CatalogField';
+import { CATALOG_FIELD_ERRORS } from './catalog-form-config';
 import { ReferencePicker } from './ReferencePicker';
 
 export function ProductReferenceFields({
@@ -28,7 +30,12 @@ export function ProductReferenceFields({
             const error = fieldState.error?.message;
             const reference = references[kind];
             return (
-              <CatalogField id={id} error={error}>
+              <FormField
+                id={id}
+                error={error}
+                errorNamespace="catalog.errors"
+                errorKeys={CATALOG_FIELD_ERRORS}
+              >
                 <ReferencePicker
                   controlId={id}
                   controlRef={field.ref}
@@ -40,7 +47,7 @@ export function ProductReferenceFields({
                   onChange={field.onChange}
                   onRetry={() => void reference.refetch()}
                 />
-              </CatalogField>
+              </FormField>
             );
           }}
         />

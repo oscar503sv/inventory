@@ -7,22 +7,27 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
-import { useWarehouseScope } from '@/features/administration/warehouses/warehouse-scope-context';
+import { useWarehouseScope } from '@/shared/warehouse-scope/warehouse-scope-context';
 import { permissionCodes } from '@/shared/auth/permissions';
 import { usePermissions } from '@/shared/auth/permissions-provider';
 import { useSession } from '@/shared/auth/session-context';
+import { FormField, fieldAccessibility } from '@/shared/forms/FormField';
 import { FILTER_INPUT_CLASS } from '@/shared/list/FilterBar';
 
 import type { MovementType } from '../api/inventory';
 import { MovementConfirmation } from '../components/MovementConfirmation';
-import { MovementField, fieldAccessibility } from '../components/MovementField';
 import { MovementLines } from '../components/MovementLines';
 import { MovementWarehouseField } from '../components/MovementWarehouseField';
 import { useInventoryFormat } from '../hooks/use-inventory-format';
 import { useMovementStock } from '../hooks/use-movement-stock';
 import { useMovementSubmission } from '../hooks/use-movement-submission';
 import { DETAIL_PARAM } from '../hooks/useMovementColumns';
-import { MAX_MOVEMENT_NOTES, movementDefaults, movementFormSchema } from '../types/movement-form';
+import {
+  MAX_MOVEMENT_NOTES,
+  MOVEMENT_FIELD_ERRORS,
+  movementDefaults,
+  movementFormSchema,
+} from '../types/movement-form';
 import type { MovementFormValues } from '../types/movement-form';
 import { MOVEMENTS_PATH } from '../types/movement-form-routes';
 
@@ -196,10 +201,12 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
               </p>
             )}
             <MovementLines kind={kind} available={stock.available} />
-            <MovementField
+            <FormField
               id="movement-notes"
               error={noteError}
               label={t(isAdjustment ? 'inventory.write.justification' : 'inventory.fields.notes')}
+              errorNamespace="inventory.write.errors"
+              errorKeys={MOVEMENT_FIELD_ERRORS}
             >
               <textarea
                 {...form.register('notes')}
@@ -209,7 +216,7 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
                 required={isAdjustment}
                 className={FILTER_INPUT_CLASS + ' h-auto py-2'}
               />
-            </MovementField>
+            </FormField>
           </fieldset>
           <div className="flex flex-wrap gap-2">
             <Button ref={submitRef} type="submit" disabled={isPending || isRateLimited}>

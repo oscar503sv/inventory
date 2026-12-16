@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useWarehouseScope } from '@/features/administration/warehouses/warehouse-scope-context';
+import { useWarehouseScope } from '@/shared/warehouse-scope/warehouse-scope-context';
 import { SearchPicker } from '@/shared/list/SearchPicker';
 import type { PickerFieldProps } from '@/shared/list/SearchPicker';
 import { useDebouncedValue } from '@/shared/list/use-debounced-value';

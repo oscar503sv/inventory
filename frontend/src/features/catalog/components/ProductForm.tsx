@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
+import { FormField, fieldAccessibility } from '@/shared/forms/FormField';
 
 import { createProduct, updateProduct } from '../api/catalog';
 import type { Product } from '../api/catalog';
@@ -15,7 +16,7 @@ import type { useProductReferences } from '../hooks/use-catalog-queries';
 import { PRODUCT_DEFAULTS, productEditSchema, productFormSchema } from '../types/catalog-forms';
 import type { ProductFormValues } from '../types/catalog-forms';
 import { PRODUCTS_ROUTE } from '../types/catalog-routes';
-import { CATALOG_INPUT_CLASS, CatalogField, fieldProps } from './CatalogField';
+import { CATALOG_FIELD_ERRORS, CATALOG_INPUT_CLASS } from './catalog-form-config';
 import { ProductIdentityFields } from './ProductIdentityFields';
 import { ProductReferenceFields } from './ProductReferenceFields';
 
@@ -102,32 +103,36 @@ export function ProductForm({
         <legend className="sr-only">{t('catalog.products.title')}</legend>
         <ProductIdentityFields form={form} isEditing={Boolean(product)} />
         <ProductReferenceFields control={form.control} references={references} />
-        <CatalogField
+        <FormField
           id="product-minimum"
           label={t('catalog.fields.minimumStock')}
           error={errors.minimumStock?.message}
+          errorNamespace="catalog.errors"
+          errorKeys={CATALOG_FIELD_ERRORS}
         >
           <input
             inputMode="decimal"
             aria-required="true"
             className={CATALOG_INPUT_CLASS}
-            {...fieldProps('product-minimum', errors.minimumStock?.message)}
+            {...fieldAccessibility('product-minimum', errors.minimumStock?.message)}
             {...form.register('minimumStock')}
           />
-        </CatalogField>
+        </FormField>
         <div className="sm:col-span-2">
-          <CatalogField
+          <FormField
             id="product-description"
             label={t('catalog.fields.description')}
             error={errors.description?.message}
+            errorNamespace="catalog.errors"
+            errorKeys={CATALOG_FIELD_ERRORS}
           >
             <textarea
               rows={3}
               className={CATALOG_INPUT_CLASS + ' h-auto py-2'}
-              {...fieldProps('product-description', errors.description?.message)}
+              {...fieldAccessibility('product-description', errors.description?.message)}
               {...form.register('description')}
             />
-          </CatalogField>
+          </FormField>
         </div>
       </fieldset>
       {needsReferences && (

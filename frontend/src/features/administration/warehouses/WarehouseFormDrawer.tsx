@@ -15,7 +15,7 @@ import { warehouseIdSchema } from './api';
 import type { Warehouse } from './api';
 import { WarehouseForm } from './WarehouseForm';
 import type { WarehouseFormMode } from './warehouse-form';
-import { useWarehouseScope } from './warehouse-scope-context';
+import { useWarehouseScope } from '@/shared/warehouse-scope/warehouse-scope-context';
 
 interface WarehouseFormDrawerProps {
   mode: WarehouseFormMode | null;

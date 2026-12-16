@@ -9,7 +9,6 @@ import type { Warehouse } from './api';
 import {
   classifyWarehouseFailure,
   mapWarehouseValidationErrors,
-  warehouseDuplicateField,
   warehousePayload,
 } from './warehouse-form';
 import type {
@@ -66,16 +65,9 @@ export function useWarehouseSubmission(
           form.setError(field, { type: 'server', message: 'serverField' });
         focusField = mapped.fields[0];
         showAlert = mapped.fields.length === 0 || mapped.hasUnmapped;
-      } else if (kind === 'duplicate') {
-        const duplicateField = warehouseDuplicateField(error);
-        const target = duplicateField === 'name' ? 'name' : mode === 'create' ? 'code' : undefined;
-        if (target) {
-          form.setError(target, {
-            type: 'server',
-            message: target === 'name' ? 'duplicateName' : 'duplicateCode',
-          });
-          focusField = target;
-        }
+      } else if (kind === 'duplicate' && mode === 'create') {
+        form.setError('code', { type: 'server', message: 'duplicateCode' });
+        focusField = 'code';
       }
       setFeedback({
         kind,

@@ -4,11 +4,15 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/button';
+import { FormField, fieldAccessibility } from '@/shared/forms/FormField';
 import { FILTER_INPUT_CLASS } from '@/shared/list/FilterBar';
 
 import type { Warehouse } from './api';
-import { WarehouseField, warehouseFieldAccessibility } from './WarehouseField';
-import { warehouseFormDefaults, warehouseFormSchema } from './warehouse-form';
+import {
+  WAREHOUSE_FIELD_ERRORS,
+  warehouseFormDefaults,
+  warehouseFormSchema,
+} from './warehouse-form';
 import type { WarehouseFormMode, WarehouseFormValues } from './warehouse-form';
 import { useWarehouseSubmission } from './useWarehouseSubmission';
 import type { WarehouseFeedback } from './useWarehouseSubmission';
@@ -106,43 +110,49 @@ export function WarehouseForm({ mode, warehouse, onSaved, onCancel }: WarehouseF
           </div>
         )}
         {mode === 'create' && (
-          <WarehouseField
+          <FormField
             id="warehouse-code"
             label={t('administration.warehouses.fields.code')}
             error={errors.code?.message}
+            errorNamespace="administration.warehouses.errors"
+            errorKeys={WAREHOUSE_FIELD_ERRORS}
           >
             <input
               {...form.register('code')}
-              {...warehouseFieldAccessibility('warehouse-code', errors.code?.message)}
+              {...fieldAccessibility('warehouse-code', errors.code?.message)}
               autoComplete="off"
               className={FILTER_INPUT_CLASS}
             />
-          </WarehouseField>
+          </FormField>
         )}
-        <WarehouseField
+        <FormField
           id="warehouse-name"
           label={t('administration.warehouses.fields.name')}
           error={errors.name?.message}
+          errorNamespace="administration.warehouses.errors"
+          errorKeys={WAREHOUSE_FIELD_ERRORS}
         >
           <input
             {...form.register('name')}
-            {...warehouseFieldAccessibility('warehouse-name', errors.name?.message)}
+            {...fieldAccessibility('warehouse-name', errors.name?.message)}
             autoComplete="off"
             className={FILTER_INPUT_CLASS}
           />
-        </WarehouseField>
-        <WarehouseField
+        </FormField>
+        <FormField
           id="warehouse-address"
           label={t('administration.warehouses.fields.address')}
           error={errors.address?.message}
+          errorNamespace="administration.warehouses.errors"
+          errorKeys={WAREHOUSE_FIELD_ERRORS}
         >
           <textarea
             {...form.register('address')}
-            {...warehouseFieldAccessibility('warehouse-address', errors.address?.message)}
+            {...fieldAccessibility('warehouse-address', errors.address?.message)}
             rows={2}
             className={FILTER_INPUT_CLASS + ' h-auto py-2'}
           />
-        </WarehouseField>
+        </FormField>
       </fieldset>
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="outline" disabled={isPending} onClick={onCancel}>

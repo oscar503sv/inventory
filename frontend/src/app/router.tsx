@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import type { RouteObject } from 'react-router-dom';
 
-import { WarehouseScopeProvider } from '@/features/administration/warehouses/WarehouseScopeProvider';
+import { WarehouseScopeProvider } from '@/shared/warehouse-scope/WarehouseScopeProvider';
 import {
   MOVEMENT_FORM_TYPES,
   MOVEMENT_FORMS,

@@ -2,7 +2,7 @@ import type { CellContext } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 
-import { useWarehouseScope } from '@/features/administration/warehouses/warehouse-scope-context';
+import { useWarehouseScope } from '@/shared/warehouse-scope/warehouse-scope-context';
 import type { DataColumn } from '@/shared/list/DataTable';
 
 import type { MovementSummary } from '../api/inventory';

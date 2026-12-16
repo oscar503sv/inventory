@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 import { ApiError } from '@/shared/api/api-error';
+import { classifyApiFailure } from '@/shared/api/api-failure';
+import type { ApiFailure } from '@/shared/api/api-failure';
 
 export const WAREHOUSE_CODE_MAX_LENGTH = 32;
 export const WAREHOUSE_NAME_MAX_LENGTH = 256;
@@ -23,7 +25,6 @@ export const WAREHOUSE_FIELD_ERRORS = [
   'nameTooLong',
   'addressTooLong',
   'duplicateCode',
-  'duplicateName',
   'serverField',
 ] as const;
 
@@ -67,51 +68,20 @@ export function mapWarehouseValidationErrors(errors: Record<string, string[]>) {
   return { fields: [...fields], hasUnmapped };
 }
 
-function duplicateWarehouseField(error: ApiError): 'code' | 'name' | null {
+function isDuplicateWarehouseCode(error: ApiError) {
   const detail = error.problem?.detail ?? '';
-  if (!/already exists/i.test(detail)) return null;
-  if (/\bnamed\b/i.test(detail)) return 'name';
-  if (/\bcode\b/i.test(detail)) return 'code';
-  return null;
+  return /already exists/i.test(detail) && /\bcode\b/i.test(detail);
 }
 
-export type WarehouseFailure =
-  | 'validation'
-  | 'duplicate'
-  | 'conflict'
-  | 'forbidden'
-  | 'notFound'
-  | 'rateLimit'
-  | 'network'
-  | 'invalidResponse'
-  | 'unauthorized'
-  | 'serverError'
-  | 'unknown';
+export type WarehouseFailure = ApiFailure | 'duplicate';
 
 export function classifyWarehouseFailure(error: unknown): WarehouseFailure {
-  if (!(error instanceof ApiError)) return 'unknown';
-  if (error.kind === 'network') return 'network';
-  if (error.kind === 'invalid-response') return 'invalidResponse';
-
-  switch (error.status) {
-    case 400:
-    case 422:
-      return 'validation';
-    case 409:
-      return duplicateWarehouseField(error) ? 'duplicate' : 'conflict';
-    case 401:
-      return 'unauthorized';
-    case 403:
-      return 'forbidden';
-    case 404:
-      return 'notFound';
-    case 429:
-      return 'rateLimit';
-    default:
-      return error.status !== null && error.status >= 500 ? 'serverError' : 'unknown';
-  }
+  const failure = classifyApiFailure(error);
+  if (failure === 'conflict' && error instanceof ApiError && isDuplicateWarehouseCode(error))
+    return 'duplicate';
+  return failure;
 }
 
-export function warehouseDuplicateField(error: unknown): 'code' | 'name' | null {
-  return error instanceof ApiError ? duplicateWarehouseField(error) : null;
+export function warehouseDuplicateField(error: unknown): 'code' | null {
+  return error instanceof ApiError && isDuplicateWarehouseCode(error) ? 'code' : null;
 }

@@ -6,6 +6,22 @@ import type { MovementType } from '../api/inventory';
 export const MAX_MOVEMENT_LINES = 500;
 export const MAX_MOVEMENT_NOTES = 1024;
 
+export const MOVEMENT_FIELD_ERRORS = [
+  'warehouse',
+  'product',
+  'quantity',
+  'adjustmentQuantity',
+  'unitCost',
+  'lines',
+  'notes',
+  'justification',
+  'sameWarehouse',
+  'duplicate',
+  'serverField',
+  'insufficient',
+  'productMissing',
+] as const;
+
 export const EMPTY_LINE = { productId: '', quantity: '', unitCost: '' };
 
 export function movementDefaults(warehouseId = '') {

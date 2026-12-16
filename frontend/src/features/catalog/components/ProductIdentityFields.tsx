@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import type { UseFormReturn } from 'react-hook-form';
 
-import { CATALOG_INPUT_CLASS, CatalogField, fieldProps } from './CatalogField';
+import { FormField, fieldAccessibility } from '@/shared/forms/FormField';
+import { CATALOG_FIELD_ERRORS, CATALOG_INPUT_CLASS } from './catalog-form-config';
 import type { ProductFormValues } from '../types/catalog-forms';
 
 export function ProductIdentityFields({
@@ -27,19 +28,21 @@ export function ProductIdentityFields({
         </dl>
       )}
       {fields.map((key) => (
-        <CatalogField
+        <FormField
           key={key}
           id={'product-' + key}
           label={t(`catalog.fields.${key}`)}
           error={errors[key]?.message}
+          errorNamespace="catalog.errors"
+          errorKeys={CATALOG_FIELD_ERRORS}
         >
           <input
-            {...fieldProps('product-' + key, errors[key]?.message)}
+            {...fieldAccessibility('product-' + key, errors[key]?.message)}
             {...form.register(key)}
             aria-required={key !== 'code'}
             className={CATALOG_INPUT_CLASS}
           />
-        </CatalogField>
+        </FormField>
       ))}
     </>
   );

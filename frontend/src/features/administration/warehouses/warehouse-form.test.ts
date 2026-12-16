@@ -61,7 +61,7 @@ describe('warehouse failure mapping', () => {
       classifyWarehouseFailure(apiError(409, "A warehouse with code 'X' already exists.")),
     ).toBe('duplicate');
     expect(classifyWarehouseFailure(apiError(409, "A warehouse named 'X' already exists."))).toBe(
-      'duplicate',
+      'conflict',
     );
     expect(classifyWarehouseFailure(apiError(409, 'Concurrency conflict.'))).toBe('conflict');
     expect(classifyWarehouseFailure(apiError(403))).toBe('forbidden');
@@ -75,13 +75,13 @@ describe('warehouse failure mapping', () => {
     expect(classifyWarehouseFailure(new Error('boom'))).toBe('unknown');
   });
 
-  it('identifies duplicate code and name fields and maps validation keys', () => {
+  it('identifies duplicate code fields and maps validation keys', () => {
     expect(
       warehouseDuplicateField(apiError(409, "A warehouse with code 'X' already exists.")),
     ).toBe('code');
-    expect(warehouseDuplicateField(apiError(409, "A warehouse named 'X' already exists."))).toBe(
-      'name',
-    );
+    expect(
+      warehouseDuplicateField(apiError(409, "A warehouse named 'X' already exists.")),
+    ).toBeNull();
     expect(warehouseDuplicateField(apiError(409, 'Concurrency conflict.'))).toBeNull();
     expect(mapWarehouseValidationErrors({ Code: ['x'], Name: ['y'], Id: ['z'] })).toEqual({
       fields: ['code', 'name'],
