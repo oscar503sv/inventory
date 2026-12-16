@@ -6,12 +6,13 @@ import {
   Ruler,
   ScrollText,
   Tags,
+  Tag,
   Users,
   Warehouse,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
-import { permissionCodes } from '@/shared/auth/permissions';
+import { canReadWarehouses, permissionCodes } from '@/shared/auth/permissions';
 import type { PermissionCode } from '@/shared/auth/permissions';
 
 export type NavigationSectionId = 'operation' | 'catalog' | 'administration';
@@ -22,6 +23,7 @@ export type NavigationItemLabelKey =
   | 'nav.items.kardex'
   | 'nav.items.products'
   | 'nav.items.categories'
+  | 'nav.items.brands'
   | 'nav.items.units'
   | 'nav.items.users'
   | 'nav.items.warehouses'
@@ -92,6 +94,13 @@ export const navigationSections: readonly NavigationSection[] = [
         requiredPermission: permissionCodes.productsRead,
       },
       {
+        id: 'brands',
+        path: '/catalog/brands',
+        labelKey: 'nav.items.brands',
+        icon: Tag,
+        requiredPermission: permissionCodes.productsRead,
+      },
+      {
         id: 'units',
         path: '/catalog/units',
         labelKey: 'nav.items.units',
@@ -116,7 +125,7 @@ export const navigationSections: readonly NavigationSection[] = [
         path: '/administration/warehouses',
         labelKey: 'nav.items.warehouses',
         icon: Warehouse,
-        requiredPermission: permissionCodes.usersManage,
+        requiredPermission: permissionCodes.warehousesRead,
       },
       {
         id: 'audit',
@@ -144,7 +153,9 @@ export function filterNavigationByPermissions(
       return [];
     }
 
-    const items = section.items.filter((item) => granted.has(item.requiredPermission));
+    const items = section.items.filter((item) =>
+      hasPagePermission(permissions, item.requiredPermission),
+    );
     return items.length > 0 ? [{ ...section, items }] : [];
   });
 }
@@ -160,4 +171,13 @@ export function findNavigationMatch(pathname: string): NavigationMatch | null {
     if (item) return { section, item };
   }
   return null;
+}
+
+export function hasPagePermission(
+  permissions: readonly string[],
+  requiredPermission: PermissionCode,
+) {
+  return requiredPermission === permissionCodes.warehousesRead
+    ? canReadWarehouses(permissions)
+    : permissions.includes(requiredPermission);
 }

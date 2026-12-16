@@ -30,6 +30,7 @@
       "kardex": "Kardex",
       "products": "Productos",
       "categories": "Categorías",
+      "brands": "Marcas",
       "units": "Unidades",
       "users": "Usuarios",
       "warehouses": "Bodegas",
@@ -50,7 +51,8 @@
     "placeholder": "Todas las bodegas disponibles",
     "empty": "No hay bodegas disponibles",
     "loading": "Cargando bodegas…",
-    "unavailable": "No se pudieron cargar las bodegas"
+    "unavailable": "No se pudieron cargar las bodegas",
+    "inactiveOption": "{{name}} (Inactiva)"
   },
   "account": {
     "menu": "Menú de cuenta",
@@ -106,5 +108,10 @@
     "search": "Buscar…",
     "loadMore": "Cargar más",
     "clearSelection": "Quitar selección de {{label}}"
+  },
+  "editConflict": {
+    "message": "Otra persona cambió este registro. Recarga la versión más reciente para continuar.",
+    "warning": "Al recargar, se reemplazarán los cambios sin guardar.",
+    "reload": "Recargar última versión"
   }
 }

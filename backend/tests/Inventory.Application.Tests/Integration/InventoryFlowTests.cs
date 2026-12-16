@@ -1,3 +1,4 @@
+using Inventory.Application.Common.Abstractions;
 using FluentAssertions;
 using Inventory.Application.Features.Inventory;
 using Inventory.Domain.Catalog;
@@ -46,7 +47,7 @@ public class InventoryFlowTests
         var numbers = new SequentialMovementNumberGenerator();
         var perms = new AllowAllPermissionChecker();
 
-        var writer = new InventoryMovementWriter(db, user, clock, numbers, perms,
+        var writer = new InventoryMovementWriter(db, user, clock, numbers, perms, new TestWarehouseTransaction(),
             [new EntryStockStrategy(), new ExitStockStrategy(), new TransferStockStrategy(), new AdjustmentStockStrategy()]);
         return (
             new CreateEntryCommandHandler(writer),
@@ -54,6 +55,12 @@ public class InventoryFlowTests
             new CreateTransferCommandHandler(writer),
             new GetKardexQueryHandler(new TestKardexReader(db), perms, clock),
             new GetStockQueryHandler(db, perms));
+    }
+
+    private sealed class TestWarehouseTransaction : IWarehouseTransaction
+    {
+        public Task<T> ExecuteAsync<T>(Guid[] warehouseIds, bool changingStatus, Func<Task<T>> operation, CancellationToken ct)
+            => operation();
     }
 
     [Fact]

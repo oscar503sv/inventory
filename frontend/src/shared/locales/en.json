@@ -30,6 +30,7 @@
       "kardex": "Kardex",
       "products": "Products",
       "categories": "Categories",
+      "brands": "Brands",
       "units": "Units",
       "users": "Users",
       "warehouses": "Warehouses",
@@ -50,7 +51,8 @@
     "placeholder": "All available warehouses",
     "empty": "No warehouses available",
     "loading": "Loading warehouses…",
-    "unavailable": "Warehouses could not be loaded"
+    "unavailable": "Warehouses could not be loaded",
+    "inactiveOption": "{{name}} (Inactive)"
   },
   "account": {
     "menu": "Account menu",
@@ -106,5 +108,10 @@
     "search": "Search…",
     "loadMore": "Load more",
     "clearSelection": "Clear {{label}} selection"
+  },
+  "editConflict": {
+    "message": "Someone else changed this record. Reload the latest version to continue.",
+    "warning": "Reloading replaces your unsaved edits.",
+    "reload": "Reload latest"
   }
 }

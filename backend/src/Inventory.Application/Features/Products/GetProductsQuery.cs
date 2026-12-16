@@ -44,7 +44,7 @@ public sealed class GetProductsQueryHandler : IRequestHandler<GetProductsQuery, 
             .ThenBy(p => p.Id)
             .Select(p => new ProductDto(
                 p.Id, p.Sku, p.Code, p.Name, p.Description,
-                p.CategoryId, p.BrandId, p.UnitOfMeasureId, p.MinimumStock, p.IsActive))
+                p.CategoryId, p.BrandId, p.UnitOfMeasureId, p.MinimumStock, p.IsActive, p.Version))
             .ToPageAsync(page, pageSize, cancellationToken);
     }
 }

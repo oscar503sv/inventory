@@ -7,7 +7,11 @@ import { usePermissions } from '@/shared/auth/permissions-provider';
 import { useSession } from '@/shared/auth/session-context';
 import { PageFallback } from '@/shared/components/page-fallback';
 import { usePageTitle } from '@/shared/components/use-page-title';
-import { filterNavigationByPermissions, navigationSections } from '@/shared/navigation/navigation';
+import {
+  filterNavigationByPermissions,
+  hasPagePermission,
+  navigationSections,
+} from '@/shared/navigation/navigation';
 
 import type { NavigationItemLabelKey } from '@/shared/navigation/navigation';
 import type { MovementType } from '@/features/inventory/api/inventory';
@@ -66,7 +70,7 @@ export function RequirePermission({
   children: React.ReactNode;
 }) {
   const permissions = usePermissions();
-  return permissions.includes(item.requiredPermission) ? (
+  return hasPagePermission(permissions, item.requiredPermission) ? (
     <TitledPage item={item}>{children}</TitledPage>
   ) : (
     <ForbiddenPage />

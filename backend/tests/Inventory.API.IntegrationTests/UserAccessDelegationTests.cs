@@ -212,7 +212,7 @@ public sealed class UserAccessDelegationTests(PostgresApiFixture fixture) : ICla
         var data = Data;
         var refs = await ReferencesAsync();
         var globalCaller = await data.UserAsync([.. Manage, Permissions.Products.Read,
-            Permissions.Inventory.Read, Permissions.Reports.Read], [], true);
+            Permissions.Inventory.Read, Permissions.Warehouses.Read, Permissions.Reports.Read], [], true);
         using var globalClient = await data.LoginAsync(globalCaller);
         using var created = await globalClient.PostAsJsonAsync("/api/v1/users",
             Create($"delegate-{Guid.NewGuid():N}@test.local", [refs.Viewer], true));

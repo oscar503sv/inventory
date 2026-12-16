@@ -5,4 +5,5 @@ public sealed record WarehouseDto(
     string Code,
     string Name,
     string Address,
-    string Status);
+    string Status,
+    uint Version);

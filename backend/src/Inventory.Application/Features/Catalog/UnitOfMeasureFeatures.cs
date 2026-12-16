@@ -28,7 +28,7 @@ public sealed class CreateUnitOfMeasureCommandHandler : IRequestHandler<CreateUn
     {
         var code = request.Code.Trim().ToUpperInvariant();
         if (await _db.UnitsOfMeasure.AnyAsync(u => u.Code == code, cancellationToken))
-            throw new ConflictException($"A unit of measure with code '{code}' already exists.");
+            throw ConflictException.Duplicate("code", $"A unit of measure with code '{code}' already exists.");
 
         var unit = new UnitOfMeasure(request.Code, request.Name);
         _db.UnitsOfMeasure.Add(unit);

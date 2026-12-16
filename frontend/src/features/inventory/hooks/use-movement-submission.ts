@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { UseFormReturn } from 'react-hook-form';
 
 import { ApiError } from '@/shared/api/api-error';
+import { WAREHOUSE_SCOPE_QUERY_KEY } from '@/shared/warehouse-scope/api';
 
 import { createMovement, movementPayload } from '../api/movement-write';
 import type { MovementType } from '../api/inventory';
@@ -15,8 +16,8 @@ import {
 import type { StoredMovementAttempt } from '../types/movement-attempt-storage';
 import {
   classifyMovementFailure,
+  missingProductId,
   movementErrorField,
-  problemProductId,
 } from '../types/movement-failure';
 import type { MovementFailure } from '../types/movement-failure';
 import type { MovementFormValues } from '../types/movement-form';
@@ -32,6 +33,7 @@ interface Feedback {
   shouldFocusField?: boolean;
   showAlert?: boolean;
   retryAfter?: number;
+  warehouseId?: string;
 }
 
 export function useMovementSubmission(
@@ -39,7 +41,6 @@ export function useMovementSubmission(
   userId: string,
   form: UseFormReturn<MovementFormValues>,
   resetValues: () => MovementFormValues,
-  findShortages: (values: MovementFormValues) => Promise<number[]>,
 ) {
   const client = useQueryClient();
   const attempt = useRef<Attempt | null>(null);
@@ -62,7 +63,7 @@ export function useMovementSubmission(
   async function showFailure(error: unknown, current: Attempt, values: MovementFormValues) {
     const failure = classifyMovementFailure(error);
     const apiError = error instanceof ApiError ? error : undefined;
-    const isUncertain = failure === 'uncertain' || failure === 'concurrency';
+    const isUncertain = ['uncertain', 'concurrency', 'inProgress'].includes(failure);
     if (failure === 'keyConflict') current.isRejected = true;
     if (isUncertain) current.mayHaveCommitted = true;
     // A rejection can precede the idempotency check, so it cannot resolve a previous uncertain write.
@@ -76,6 +77,9 @@ export function useMovementSubmission(
 
     if (failure === 'concurrency') {
       await client.invalidateQueries({ queryKey: ['inventory', 'stock'] });
+    }
+    if (failure === 'warehouseInactive') {
+      void client.invalidateQueries({ queryKey: WAREHOUSE_SCOPE_QUERY_KEY });
     }
     if (failure === 'rateLimit' && apiError?.retryAfterSeconds) {
       setBlockedUntil(Date.now() + apiError.retryAfterSeconds * 1000);
@@ -93,18 +97,18 @@ export function useMovementSubmission(
       showAlert = fields.length === 0 || mapped.length !== fields.length;
     }
     if (failure === 'insufficient' || failure === 'productMissing') {
-      const productId = apiError && problemProductId(apiError);
+      const productId =
+        apiError?.details?.productId ??
+        (failure === 'productMissing' && apiError ? missingProductId(apiError) : undefined);
       const matching = productId
-        ? values.lines.findIndex((line) => line.productId === productId)
+        ? values.lines.findIndex((line) => line.productId.toLowerCase() === productId.toLowerCase())
         : -1;
       const lines =
         matching >= 0
           ? [matching]
-          : values.lines.length === 1
+          : failure === 'productMissing' && values.lines.length === 1
             ? [0]
-            : failure === 'insufficient'
-              ? await findShortages(values)
-              : [];
+            : [];
       for (const index of lines)
         form.setError(
           failure === 'insufficient' ? `lines.${index}.quantity` : `lines.${index}.productId`,
@@ -117,6 +121,7 @@ export function useMovementSubmission(
       shouldFocusField,
       showAlert,
       retryAfter: apiError?.retryAfterSeconds ?? undefined,
+      warehouseId: apiError?.details?.warehouseId,
     });
   }
 

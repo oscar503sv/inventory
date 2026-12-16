@@ -6,6 +6,7 @@ import { MAX_PAGE } from '@/shared/list/paging';
 import { SearchPicker } from '@/shared/list/SearchPicker';
 import type { PickerFieldProps } from '@/shared/list/SearchPicker';
 import { useDebouncedValue } from '@/shared/list/use-debounced-value';
+import { productKeys } from '@/shared/query/product-keys';
 
 import { getProducts } from '../api/inventory';
 import { productQuery, useCanReadProducts } from '../hooks/use-product-lookup';
@@ -33,7 +34,7 @@ export function ProductFilter({
   const term = useDebouncedValue(query.trim());
   const selected = useQuery({ ...productQuery(id ?? ''), enabled: canRead && Boolean(id) });
   const search = useInfiniteQuery({
-    queryKey: ['inventory', 'product-search', term, isActive],
+    queryKey: [...productKeys.search, term, isActive],
     queryFn: ({ pageParam, signal }) => getProducts(term, pageParam, 20, signal, isActive),
     initialPageParam: 1,
     getNextPageParam: (last) =>

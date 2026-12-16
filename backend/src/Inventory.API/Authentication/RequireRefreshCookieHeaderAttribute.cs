@@ -1,3 +1,4 @@
+using Inventory.Domain.Common;
 using Inventory.API.Middleware;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -25,6 +26,7 @@ public sealed class RequireRefreshCookieHeaderAttribute : Attribute, IResourceFi
             {
                 Status = StatusCodes.Status403Forbidden,
                 Title = "Forbidden",
+                Extensions = { ["code"] = ErrorCodes.RefreshHeaderRequired },
                 Detail = "Cookie authentication requires X-Requested-With: XMLHttpRequest."
             });
     }

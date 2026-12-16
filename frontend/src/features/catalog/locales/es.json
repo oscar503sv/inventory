@@ -2,15 +2,73 @@
   "catalog": {
     "products": {
       "title": "Productos",
-      "description": "Catálogo de productos con SKU, unidad de medida y estado."
+      "create": "Nuevo producto",
+      "edit": "Editar producto",
+      "editNamed": "Editar {{name}}",
+      "back": "Volver a productos",
+      "search": "Buscar por SKU, código o nombre",
+      "empty": "No se encontraron productos.",
+      "skuValue": "SKU: {{sku}}",
+      "codeValue": "Código: {{code}}",
+      "created": "Producto creado.",
+      "updated": "Producto actualizado.",
+      "deactivated": "Producto desactivado.",
+      "deactivate": "Desactivar",
+      "deactivateNamed": "Desactivar {{name}}",
+      "confirmDeactivate": "¿Desactivar «{{name}}»? El historial se conserva y el producto queda fuera de los movimientos nuevos.",
+      "needsReferences": "Crea al menos una categoría, una marca y una unidad de medida para guardar el producto."
     },
     "categories": {
       "title": "Categorías",
-      "description": "Agrupación de productos para filtros y reportes."
+      "create": "Nueva categoría",
+      "created": "Categoría creada.",
+      "empty": "Aún no hay categorías."
+    },
+    "brands": {
+      "title": "Marcas",
+      "create": "Nueva marca",
+      "created": "Marca creada.",
+      "empty": "Aún no hay marcas."
     },
     "units": {
       "title": "Unidades de medida",
-      "description": "Unidades usadas por las cantidades y costos del inventario."
+      "create": "Nueva unidad de medida",
+      "created": "Unidad de medida creada.",
+      "empty": "Aún no hay unidades de medida."
+    },
+    "unitOption": "{{name}} ({{code}})",
+    "fields": {
+      "sku": "SKU",
+      "code": "Código",
+      "name": "Nombre",
+      "description": "Descripción",
+      "category": "Categoría",
+      "brand": "Marca",
+      "unit": "Unidad de medida",
+      "minimumStock": "Stock mínimo",
+      "status": "Estado",
+      "actions": "Acciones",
+      "unavailable": "Sin referencia disponible"
+    },
+    "status": {
+      "all": "Todos los estados",
+      "active": "Activo",
+      "inactive": "Inactivo"
+    },
+    "actions": {
+      "choose": "Seleccionar",
+      "edit": "Editar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "cancel": "Cancelar"
+    },
+    "errors": {
+      "required": "Completa este campo.",
+      "tooLong": "El valor supera la longitud permitida.",
+      "minimumStock": "Ingresa un número igual o mayor a cero, con hasta 14 dígitos enteros y 4 decimales.",
+      "duplicate": "Ya existe un registro con este valor.",
+      "serverField": "El servidor rechazó este valor. Revísalo e inténtalo de nuevo.",
+      "conflict": "Los datos están en conflicto con otro registro o cambio. Recarga la página e inténtalo de nuevo."
     }
   }
 }

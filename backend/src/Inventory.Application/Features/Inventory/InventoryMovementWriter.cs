@@ -7,6 +7,7 @@ namespace Inventory.Application.Features.Inventory;
 public sealed class InventoryMovementWriter
 {
     private readonly IApplicationDbContext _db;
+    private readonly IWarehouseTransaction _warehouseTransaction;
     private readonly ICurrentUser _currentUser;
     private readonly IDateTimeProvider _clock;
     private readonly IMovementNumberGenerator _numbers;
@@ -14,13 +15,15 @@ public sealed class InventoryMovementWriter
     private readonly IReadOnlyDictionary<MovementType, IInventoryMovementStrategy> _strategies;
 
     public InventoryMovementWriter(IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock,
-        IMovementNumberGenerator numbers, IPermissionChecker permissions, IEnumerable<IInventoryMovementStrategy> strategies)
+        IMovementNumberGenerator numbers, IPermissionChecker permissions, IWarehouseTransaction warehouseTransaction,
+        IEnumerable<IInventoryMovementStrategy> strategies)
     {
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
         _numbers = numbers;
         _permissions = permissions;
+        _warehouseTransaction = warehouseTransaction;
         _strategies = strategies.ToDictionary(strategy => strategy.Type);
     }
 
@@ -35,6 +38,14 @@ public sealed class InventoryMovementWriter
         var replay = await InventorySupport.FindReplayAsync(_db, userId, request, ct);
         if (replay is not null) return new(replay, IsReplay: true);
 
+        return await _warehouseTransaction.ExecuteAsync(
+            destinationId is { } other ? [warehouseId, other] : [warehouseId],
+            changingStatus: false, () => SaveMovementAsync(request, type, warehouseId, destinationId, notes, userId, ct), ct);
+    }
+
+    private async Task<MovementWriteResult> SaveMovementAsync(IInventoryCommand request, MovementType type,
+        Guid warehouseId, Guid? destinationId, string? notes, Guid userId, CancellationToken ct)
+    {
         await InventorySupport.EnsureWarehouseActiveAsync(_db, warehouseId, ct);
         if (destinationId is { } target) await InventorySupport.EnsureWarehouseActiveAsync(_db, target, ct);
         var minimums = await InventorySupport.LoadProductMinimumsAsync(_db, request.Lines.Select(line => line.ProductId), ct);

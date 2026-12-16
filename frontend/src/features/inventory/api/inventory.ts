@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { apiRequest } from '@/shared/api/client';
+import { productSummarySchema, readProduct, readProductPage } from '@/shared/api/products';
 import type { Paging } from '@/shared/list/paging';
 
 export const inventoryId = z.uuid();
@@ -41,19 +42,11 @@ const kardexSchema = z.object({
   quantity: z.number(),
   runningBalance: z.number(),
 });
-const productSchema = z.object({
-  id: inventoryId,
-  name: z.string(),
-  sku: z.string(),
-  code: z.string(),
-  minimumStock: z.number(),
-});
-
 export type StockRow = z.infer<typeof stockSchema>;
 export type MovementSummary = z.infer<typeof movementSummarySchema>;
 export type KardexRow = z.infer<typeof kardexSchema>;
 export type MovementDetail = z.infer<typeof movementDetailSchema>;
-export type Product = z.infer<typeof productSchema>;
+export type Product = z.infer<typeof productSummarySchema>;
 
 function paged<T extends z.ZodType>(item: T) {
   return z.object({
@@ -115,7 +108,7 @@ export function getKardex(filters: StockFilters & DateFilters & Paging, signal: 
 }
 
 export function getProduct(id: string, signal: AbortSignal) {
-  return apiRequest('/api/v1/products/' + encodeURIComponent(id), productSchema, { signal });
+  return readProduct(id, productSummarySchema, signal);
 }
 
 export function getProducts(
@@ -125,9 +118,5 @@ export function getProducts(
   signal: AbortSignal,
   isActive?: boolean,
 ) {
-  return apiRequest(
-    '/api/v1/products?' + queryString({ search: search || undefined, page, pageSize, isActive }),
-    paged(productSchema),
-    { signal },
-  );
+  return readProductPage({ search, page, pageSize, isActive }, productSummarySchema, signal);
 }

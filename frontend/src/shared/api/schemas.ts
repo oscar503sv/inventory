@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const versionSchema = z.uint32();
+
 export const accessTokenResponseSchema = z.object({
   accessToken: z.string().min(1),
   userId: z.uuid(),

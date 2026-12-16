@@ -13,8 +13,17 @@ describe('filterNavigationByPermissions', () => {
       permissionCodes.inventoryRead,
     ]);
 
-    expect(sections.map((section) => section.id)).toEqual(['operation']);
+    expect(sections.map((section) => section.id)).toEqual(['operation', 'administration']);
     expect(sections[0]?.items.map((item) => item.id)).toEqual(['stock', 'movements', 'kardex']);
+    expect(sections[1]?.items.map((item) => item.id)).toEqual(['warehouses']);
+  });
+
+  it('shows the warehouse route with warehouses.read alone', () => {
+    const sections = filterNavigationByPermissions(navigationSections, [
+      permissionCodes.warehousesRead,
+    ]);
+    expect(sections.map((section) => section.id)).toEqual(['administration']);
+    expect(sections[0]?.items.map((item) => item.id)).toEqual(['warehouses']);
   });
 
   it('combines items from different sections independently', () => {

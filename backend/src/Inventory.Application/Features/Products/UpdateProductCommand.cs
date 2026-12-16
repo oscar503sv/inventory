@@ -14,13 +14,19 @@ public sealed record UpdateProductCommand(
     Guid CategoryId,
     Guid BrandId,
     Guid UnitOfMeasureId,
-    decimal MinimumStock) : IRequest<ProductDto>;
+    decimal MinimumStock,
+    uint? Version) : IRequest<ProductDto>;
 
 public sealed class UpdateProductCommandValidator : AbstractValidator<UpdateProductCommand>
 {
     public UpdateProductCommandValidator()
     {
         RuleFor(x => x.Id).NotEmpty();
+        RuleFor(x => x.Version).NotNull();
+        RuleFor(x => x.Description).MaximumLength(1024);
+        RuleFor(x => x.CategoryId).NotEmpty();
+        RuleFor(x => x.BrandId).NotEmpty();
+        RuleFor(x => x.UnitOfMeasureId).NotEmpty();
         RuleFor(x => x.Name).NotEmpty().MaximumLength(256);
         RuleFor(x => x.MinimumStock).GreaterThanOrEqualTo(0);
     }
@@ -37,6 +43,8 @@ public sealed class UpdateProductCommandHandler : IRequestHandler<UpdateProductC
         var product = await _db.Products.FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken)
             ?? throw NotFoundException.For("Product", request.Id);
 
+        ConflictException.EnsureVersion(product.Version, request.Version);
+        await ProductReferences.EnsureExistAsync(_db, request.CategoryId, request.BrandId, request.UnitOfMeasureId, cancellationToken);
         product.Update(
             request.Name, request.Description,
             request.CategoryId, request.BrandId, request.UnitOfMeasureId, request.MinimumStock);

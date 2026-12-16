@@ -9,7 +9,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { useWarehouseScope } from '@/features/administration/warehouses/warehouse-scope-context';
+import { useWarehouseScope } from '@/shared/warehouse-scope/warehouse-scope-context';
 import { ApiError } from '@/shared/api/api-error';
 import { PageFallback } from '@/shared/components/page-fallback';
 import { DataTable } from '@/shared/list/DataTable';

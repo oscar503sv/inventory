@@ -16,6 +16,7 @@ public sealed class WarehouseConfiguration : IEntityTypeConfiguration<Warehouse>
         builder.Property(w => w.Status).HasConversion<string>().HasMaxLength(16);
         builder.HasIndex(w => w.Code).IsUnique();
 
+        builder.Property(x => x.Version).IsRowVersion();
         builder.Ignore(w => w.DomainEvents);
     }
 }

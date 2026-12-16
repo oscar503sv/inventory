@@ -4,14 +4,14 @@ import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/button';
+import { FormField, fieldAccessibility, preventImplicitSubmit } from '@/shared/forms/FormField';
 import { FILTER_INPUT_CLASS } from '@/shared/list/FilterBar';
 
 import type { MovementType } from '../api/inventory';
 import { useInventoryFormat } from '../hooks/use-inventory-format';
 import { useCanReadProducts } from '../hooks/use-product-lookup';
-import { EMPTY_LINE, MAX_MOVEMENT_LINES } from '../types/movement-form';
+import { EMPTY_LINE, MAX_MOVEMENT_LINES, MOVEMENT_FIELD_ERRORS } from '../types/movement-form';
 import type { MovementFormValues } from '../types/movement-form';
-import { MovementField, fieldAccessibility, preventImplicitSubmit } from './MovementField';
 import { ProductFilter } from './ProductFilter';
 
 export function MovementLines({
@@ -35,9 +35,14 @@ export function MovementLines({
     <fieldset className="min-w-0 space-y-3 rounded-lg border border-border p-3 sm:p-4">
       <legend className="px-1 font-semibold">{t('inventory.write.lines')}</legend>
       {lineError && (
-        <MovementField id="movement-lines" error={lineError}>
+        <FormField
+          id="movement-lines"
+          error={lineError}
+          errorNamespace="inventory.write.errors"
+          errorKeys={MOVEMENT_FIELD_ERRORS}
+        >
           {null}
-        </MovementField>
+        </FormField>
       )}
       <AnimatePresence initial={false}>
         {fields.map((field, index) => (
@@ -127,13 +132,15 @@ function MovementLine({
           : 'grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] lg:items-start'
       }
     >
-      <MovementField
+      <FormField
         id={productControl.id}
         label={canReadProducts ? undefined : productLabel}
         error={
           productError &&
           (productError.type === 'invalid_format' ? 'product' : productError.message)
         }
+        errorNamespace="inventory.write.errors"
+        errorKeys={MOVEMENT_FIELD_ERRORS}
       >
         {canReadProducts ? (
           <Controller
@@ -166,8 +173,14 @@ function MovementLine({
             {t('inventory.write.available', { quantity: quantity(balance) })}
           </p>
         )}
-      </MovementField>
-      <MovementField id={prefix + '-quantity'} label={quantityLabel} error={quantityError?.message}>
+      </FormField>
+      <FormField
+        id={prefix + '-quantity'}
+        label={quantityLabel}
+        error={quantityError?.message}
+        errorNamespace="inventory.write.errors"
+        errorKeys={MOVEMENT_FIELD_ERRORS}
+      >
         <input
           onKeyDown={preventImplicitSubmit}
           {...register(`${prefix}.quantity`)}
@@ -176,12 +189,14 @@ function MovementLine({
           inputMode="decimal"
           className={FILTER_INPUT_CLASS}
         />
-      </MovementField>
+      </FormField>
       {kind === 'Entry' && (
-        <MovementField
+        <FormField
           id={prefix + '-unit-cost'}
           label={t('inventory.write.unitCost')}
           error={costError?.message}
+          errorNamespace="inventory.write.errors"
+          errorKeys={MOVEMENT_FIELD_ERRORS}
         >
           <input
             onKeyDown={preventImplicitSubmit}
@@ -190,7 +205,7 @@ function MovementLine({
             inputMode="decimal"
             className={FILTER_INPUT_CLASS}
           />
-        </MovementField>
+        </FormField>
       )}
       <Button
         type="button"

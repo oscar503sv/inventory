@@ -36,7 +36,8 @@ public class StockTests
 
         var act = () => stock.Decrease(15);
 
-        act.Should().Throw<DomainException>().WithMessage("Insufficient available stock.");
+        act.Should().Throw<DomainException>().WithMessage("Insufficient available stock.")
+            .Which.Code.Should().Be(ErrorCodes.InsufficientStock);
     }
 
     [Fact]

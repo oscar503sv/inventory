@@ -7,22 +7,27 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
-import { useWarehouseScope } from '@/features/administration/warehouses/warehouse-scope-context';
-import { permissionCodes } from '@/shared/auth/permissions';
+import { useWarehouseScope } from '@/shared/warehouse-scope/warehouse-scope-context';
+import { canReadWarehouses, permissionCodes } from '@/shared/auth/permissions';
 import { usePermissions } from '@/shared/auth/permissions-provider';
 import { useSession } from '@/shared/auth/session-context';
+import { FormField, fieldAccessibility } from '@/shared/forms/FormField';
 import { FILTER_INPUT_CLASS } from '@/shared/list/FilterBar';
 
 import type { MovementType } from '../api/inventory';
 import { MovementConfirmation } from '../components/MovementConfirmation';
-import { MovementField, fieldAccessibility } from '../components/MovementField';
 import { MovementLines } from '../components/MovementLines';
 import { MovementWarehouseField } from '../components/MovementWarehouseField';
 import { useInventoryFormat } from '../hooks/use-inventory-format';
 import { useMovementStock } from '../hooks/use-movement-stock';
 import { useMovementSubmission } from '../hooks/use-movement-submission';
 import { DETAIL_PARAM } from '../hooks/useMovementColumns';
-import { MAX_MOVEMENT_NOTES, movementDefaults, movementFormSchema } from '../types/movement-form';
+import {
+  MAX_MOVEMENT_NOTES,
+  MOVEMENT_FIELD_ERRORS,
+  movementDefaults,
+  movementFormSchema,
+} from '../types/movement-form';
 import type { MovementFormValues } from '../types/movement-form';
 import { MOVEMENTS_PATH } from '../types/movement-form-routes';
 
@@ -30,7 +35,9 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
   const { t } = useTranslation();
   const { quantity } = useInventoryFormat();
   const reducedMotion = useReducedMotion();
-  const canRead = usePermissions().includes(permissionCodes.inventoryRead);
+  const permissions = usePermissions();
+  const canRead = permissions.includes(permissionCodes.inventoryRead);
+  const canListWarehouses = canReadWarehouses(permissions);
   const { session } = useSession();
   const { warehouses, warehouseId } = useWarehouseScope();
   const user = session.status === 'authenticated' ? session.user : null;
@@ -40,7 +47,7 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
     defaultValues: defaults(),
     resolver: zodResolver(
       movementFormSchema(kind, (id) =>
-        canRead
+        canListWarehouses
           ? active.some((warehouse) => warehouse.id === id)
           : Boolean(user?.hasAllWarehousesAccess || user?.warehouseIds.includes(id)),
       ),
@@ -62,7 +69,7 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
     isPending,
     isUnresolved,
     isRateLimited,
-  } = useMovementSubmission(kind, user?.id ?? '', form, defaults, stock.findShortages);
+  } = useMovementSubmission(kind, user?.id ?? '', form, defaults);
   const [confirmation, setConfirmation] = useState<MovementFormValues | null>(null);
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
   const [hasWarehouseChanged, setHasWarehouseChanged] = useState(false);
@@ -166,7 +173,16 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
                 ? t('inventory.write.retryAfter', { seconds: quantity(feedback.retryAfter) })
                 : feedback.kind === 'sessionExpired'
                   ? t('auth.sessionExpired')
-                  : t(`inventory.write.errors.${feedback.kind}`)}
+                  : feedback.kind === 'warehouseInactive'
+                    ? t('inventory.write.errors.warehouseInactive', {
+                        warehouse:
+                          warehouses.find(
+                            ({ id }) => id.toLowerCase() === feedback.warehouseId?.toLowerCase(),
+                          )?.name ??
+                          feedback.warehouseId ??
+                          t('inventory.write.selectedWarehouse'),
+                      })
+                    : t(`inventory.write.errors.${feedback.kind}`)}
             </p>
           )}
           <fieldset className="min-w-0 space-y-4" disabled={isPending || isUnresolved}>
@@ -174,7 +190,7 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
               <MovementWarehouseField
                 name="warehouseId"
                 onChange={(id) => handleWarehouseChange('warehouseId', id)}
-                canRead={canRead}
+                canRead={canListWarehouses}
                 label={t(
                   kind === 'Transfer'
                     ? 'inventory.write.sourceWarehouse'
@@ -185,7 +201,7 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
                 <MovementWarehouseField
                   name="destinationWarehouseId"
                   onChange={(id) => handleWarehouseChange('destinationWarehouseId', id)}
-                  canRead={canRead}
+                  canRead={canListWarehouses}
                   label={t('inventory.write.destinationWarehouse')}
                 />
               )}
@@ -196,10 +212,12 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
               </p>
             )}
             <MovementLines kind={kind} available={stock.available} />
-            <MovementField
+            <FormField
               id="movement-notes"
               error={noteError}
               label={t(isAdjustment ? 'inventory.write.justification' : 'inventory.fields.notes')}
+              errorNamespace="inventory.write.errors"
+              errorKeys={MOVEMENT_FIELD_ERRORS}
             >
               <textarea
                 {...form.register('notes')}
@@ -209,7 +227,7 @@ export default function MovementFormPage({ kind }: { kind: MovementType }) {
                 required={isAdjustment}
                 className={FILTER_INPUT_CLASS + ' h-auto py-2'}
               />
-            </MovementField>
+            </FormField>
           </fieldset>
           <div className="flex flex-wrap gap-2">
             <Button ref={submitRef} type="submit" disabled={isPending || isRateLimited}>

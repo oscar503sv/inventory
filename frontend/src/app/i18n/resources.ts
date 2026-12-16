@@ -26,7 +26,7 @@ export const resources = {
       ...(sharedEn satisfies typeof sharedEs),
       ...(authEn satisfies typeof authEs),
       ...(inventoryEn satisfies typeof inventoryEs),
-      ...catalogEn,
+      ...(catalogEn satisfies typeof catalogEs),
       ...administrationEn,
     },
   },

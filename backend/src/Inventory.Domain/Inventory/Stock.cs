@@ -46,7 +46,7 @@ public sealed class Stock : AggregateRoot
         if (amount <= 0)
             throw new DomainException("Decrease amount must be positive.");
         if (amount > AvailableQuantity)
-            throw new DomainException("Insufficient available stock.");
+            throw InsufficientStock("Insufficient available stock.");
 
         Quantity -= amount;
         Version++;
@@ -60,7 +60,7 @@ public sealed class Stock : AggregateRoot
         if (newQuantity > InventoryNumericLimits.MaxStockQuantity)
             throw new DomainException("Stock quantity exceeds the supported maximum.");
         if (newQuantity < ReservedQuantity)
-            throw new DomainException("Cannot adjust stock below the reserved quantity.");
+            throw InsufficientStock("Cannot adjust stock below the reserved quantity.");
 
         Quantity = newQuantity;
         // Even a count equal to the current quantity must conflict with concurrent writes.
@@ -72,11 +72,14 @@ public sealed class Stock : AggregateRoot
         if (amount <= 0)
             throw new DomainException("Reserve amount must be positive.");
         if (amount > Quantity - ReservedQuantity)
-            throw new DomainException("Cannot reserve more than the available quantity.");
+            throw InsufficientStock("Cannot reserve more than the available quantity.");
 
         ReservedQuantity += amount;
         Version++;
     }
+
+    private DomainException InsufficientStock(string message)
+        => new(message, ErrorCodes.InsufficientStock, new { productId = ProductId, warehouseId = WarehouseId });
 
     public void Release(decimal amount)
     {

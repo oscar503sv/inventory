@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { useWarehouseScope } from '@/features/administration/warehouses/warehouse-scope-context';
+import { useWarehouseScope } from '@/shared/warehouse-scope/warehouse-scope-context';
 import type { DataColumn } from '@/shared/list/DataTable';
 import { FilterBar } from '@/shared/list/FilterBar';
 import { QueryError } from '@/shared/list/QueryError';

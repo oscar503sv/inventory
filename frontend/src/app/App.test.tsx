@@ -8,9 +8,15 @@ import { z } from 'zod';
 import { accessTokenStore, apiRequest } from '@/shared/api/client';
 import { permissionCodes } from '@/shared/auth/permissions';
 import { createQueryClient } from '@/shared/query/query-client';
+import { warehouseFixture } from '@/test/warehouses';
 
 import { App } from './App';
 import { appRoutes } from './router';
+import '@/features/auth/components/LoginPage';
+import '@/features/auth/components/AccountPage';
+import '@/features/inventory/pages/StockPage';
+import '@/features/inventory/pages/KardexPage';
+import '@/features/catalog/pages/ProductsPage';
 
 const ACCOUNT = {
   id: '4f1e5d64-3ea5-4e1f-9d3f-9b2f7b1c0a11',
@@ -21,10 +27,11 @@ const ACCOUNT = {
   hasAllWarehousesAccess: false,
   warehouseIds: ['a93e8e93-5001-44b6-80f0-31a8990f2724'],
 };
-const WAREHOUSES = [
-  { id: ACCOUNT.warehouseIds[0], name: 'Central' },
-  { id: 'ca731534-e4a7-48eb-b766-4df1bb021699', name: 'Outside scope' },
-];
+const SCOPED_WAREHOUSE = warehouseFixture({
+  id: ACCOUNT.warehouseIds[0]!,
+  name: 'Central',
+  address: 'Main street',
+});
 const ACCESS_TOKEN = 'test-memory-access-token';
 const PROBLEM_TEXT = 'Internal backend detail';
 
@@ -66,7 +73,7 @@ function mockSession(overrides: MockSession = {}) {
           permissions: overrides.permissions ?? ACCOUNT.permissions,
         });
       case '/api/v1/warehouses':
-        return Response.json(WAREHOUSES);
+        return Response.json([SCOPED_WAREHOUSE]);
       case '/api/v2/inventory/stock':
         return Response.json({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 });
       case '/api/v1/auth/logout':
@@ -85,7 +92,7 @@ function mockSession(overrides: MockSession = {}) {
 function renderApp(path: string) {
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   const client = createQueryClient();
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   render(
     <StrictMode>
       <App appRouter={router} client={client} />
@@ -323,10 +330,9 @@ describe('App session', () => {
     const option = await screen.findByRole('option', { name: 'Central' });
     const selector = screen.getByRole('combobox', { name: 'Bodega' });
 
-    expect(screen.queryByRole('option', { name: 'Outside scope' })).not.toBeInTheDocument();
     await user.selectOptions(selector, option);
-    expect(selector).toHaveValue(WAREHOUSES[0]?.id);
-    expect(window.localStorage.getItem('inventory.warehouseId')).toBe(WAREHOUSES[0]?.id);
+    expect(selector).toHaveValue(SCOPED_WAREHOUSE.id);
+    expect(window.localStorage.getItem('inventory.warehouseId')).toBe(SCOPED_WAREHOUSE.id);
     expect(
       fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/warehouses')),
     ).toHaveLength(1);

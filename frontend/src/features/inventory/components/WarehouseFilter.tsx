@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useWarehouseScope } from '@/features/administration/warehouses/warehouse-scope-context';
+import { useWarehouseScope } from '@/shared/warehouse-scope/warehouse-scope-context';
 import { SearchPicker } from '@/shared/list/SearchPicker';
 import type { PickerFieldProps } from '@/shared/list/SearchPicker';
 import { useDebouncedValue } from '@/shared/list/use-debounced-value';
@@ -34,6 +34,11 @@ export function WarehouseFilter({
     )
     .map(({ id, name }) => ({ id, label: name }));
 
+  const selectedLabel =
+    isActive && selected?.status === 'Inactive'
+      ? t('warehouse.inactiveOption', { name: selected.name })
+      : (selected?.name ?? id);
+
   return (
     <SearchPicker
       {...pickerField}
@@ -41,7 +46,7 @@ export function WarehouseFilter({
       placeholder={t(
         isRequired ? 'inventory.filters.chooseWarehouse' : 'inventory.filters.allWarehouses',
       )}
-      value={id ? { id, label: selected?.name ?? id } : undefined}
+      value={id ? { id, label: selectedLabel ?? id } : undefined}
       options={search === term ? options : []}
       query={query}
       onQuery={setQuery}

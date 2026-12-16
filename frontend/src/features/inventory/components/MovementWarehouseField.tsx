@@ -1,10 +1,11 @@
 import { Controller, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { FormField, fieldAccessibility, preventImplicitSubmit } from '@/shared/forms/FormField';
 import { FILTER_INPUT_CLASS } from '@/shared/list/FilterBar';
 
+import { MOVEMENT_FIELD_ERRORS } from '../types/movement-form';
 import type { MovementFormValues } from '../types/movement-form';
-import { MovementField, fieldAccessibility, preventImplicitSubmit } from './MovementField';
 import { WarehouseFilter } from './WarehouseFilter';
 
 export function MovementWarehouseField({
@@ -30,7 +31,13 @@ export function MovementWarehouseField({
   const input = canRead ? undefined : register(name);
   const inputLabel = t('inventory.write.warehouseId', { label });
   return (
-    <MovementField id={name} label={canRead ? undefined : inputLabel} error={message}>
+    <FormField
+      id={name}
+      label={canRead ? undefined : inputLabel}
+      error={message}
+      errorNamespace="inventory.write.errors"
+      errorKeys={MOVEMENT_FIELD_ERRORS}
+    >
       {canRead ? (
         <Controller
           name={name}
@@ -65,6 +72,6 @@ export function MovementWarehouseField({
           required
         />
       )}
-    </MovementField>
+    </FormField>
   );
 }

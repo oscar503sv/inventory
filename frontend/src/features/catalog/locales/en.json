@@ -2,15 +2,73 @@
   "catalog": {
     "products": {
       "title": "Products",
-      "description": "Product catalog with SKU, unit of measure and status."
+      "create": "New product",
+      "edit": "Edit product",
+      "editNamed": "Edit {{name}}",
+      "back": "Back to products",
+      "search": "Search by SKU, code, or name",
+      "empty": "No products found.",
+      "skuValue": "SKU: {{sku}}",
+      "codeValue": "Code: {{code}}",
+      "created": "Product created.",
+      "updated": "Product updated.",
+      "deactivated": "Product deactivated.",
+      "deactivate": "Deactivate",
+      "deactivateNamed": "Deactivate {{name}}",
+      "confirmDeactivate": "Deactivate “{{name}}”? History is preserved, and the product becomes unavailable for new movements.",
+      "needsReferences": "Create at least one category, brand, and unit of measure to save the product."
     },
     "categories": {
       "title": "Categories",
-      "description": "Product grouping for filters and reports."
+      "create": "New category",
+      "created": "Category created.",
+      "empty": "No categories yet."
+    },
+    "brands": {
+      "title": "Brands",
+      "create": "New brand",
+      "created": "Brand created.",
+      "empty": "No brands yet."
     },
     "units": {
       "title": "Units of measure",
-      "description": "Units used by inventory quantities and costs."
+      "create": "New unit of measure",
+      "created": "Unit of measure created.",
+      "empty": "No units of measure yet."
+    },
+    "unitOption": "{{name}} ({{code}})",
+    "fields": {
+      "sku": "SKU",
+      "code": "Code",
+      "name": "Name",
+      "description": "Description",
+      "category": "Category",
+      "brand": "Brand",
+      "unit": "Unit of measure",
+      "minimumStock": "Minimum stock",
+      "status": "Status",
+      "actions": "Actions",
+      "unavailable": "Reference unavailable"
+    },
+    "status": {
+      "all": "All statuses",
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "actions": {
+      "choose": "Select",
+      "edit": "Edit",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel"
+    },
+    "errors": {
+      "required": "Complete this field.",
+      "tooLong": "This value exceeds the allowed length.",
+      "minimumStock": "Enter zero or more, using up to 14 whole digits and 4 decimal places.",
+      "duplicate": "A record with this value already exists.",
+      "serverField": "The server rejected this value. Check it and try again.",
+      "conflict": "This data conflicts with another record or change. Reload the page and try again."
     }
   }
 }

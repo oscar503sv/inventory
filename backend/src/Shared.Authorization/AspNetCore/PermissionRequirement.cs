@@ -4,7 +4,7 @@ namespace Shared.Authorization.AspNetCore;
 
 public sealed class PermissionRequirement : IAuthorizationRequirement
 {
-    public string Permission { get; }
+    public IReadOnlyList<string> AnyOf { get; }
 
-    public PermissionRequirement(string permission) => Permission = permission;
+    public PermissionRequirement(params string[] permissions) => AnyOf = permissions;
 }

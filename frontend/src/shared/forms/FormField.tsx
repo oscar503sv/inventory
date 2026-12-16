@@ -1,43 +1,37 @@
 import type { KeyboardEvent, ReactNode } from 'react';
+import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
-const FIELD_ERRORS = [
-  'warehouse',
-  'product',
-  'quantity',
-  'adjustmentQuantity',
-  'unitCost',
-  'lines',
-  'notes',
-  'justification',
-  'sameWarehouse',
-  'duplicate',
-  'serverField',
-  'insufficient',
-  'productMissing',
-] as const;
-
-interface MovementFieldProps {
+export interface FormFieldProps {
   id: string;
   label?: string;
   error?: string;
+  errorNamespace: string;
+  errorKeys: readonly string[];
   children: ReactNode;
 }
 
-export function MovementField({ id, label, error, children }: MovementFieldProps) {
+export function FormField({
+  id,
+  label,
+  error,
+  errorNamespace,
+  errorKeys,
+  children,
+}: FormFieldProps) {
   const { t } = useTranslation();
-  const key = FIELD_ERRORS.find((item) => item === error) ?? 'serverField';
+  const key = errorKeys.find((item) => item === error) ?? 'serverField';
   return (
     <div className="min-w-0 space-y-1">
       {label && (
-        <label className="block text-sm font-medium" htmlFor={id}>
+        <label htmlFor={id} className="block text-sm font-medium">
           {label}
         </label>
       )}
       {children}
       {error && (
         <p id={id + '-error'} role="alert" className="text-sm text-destructive">
-          {t(`inventory.write.errors.${key}`)}
+          {t(`${errorNamespace}.${key}` as ParseKeys)}
         </p>
       )}
     </div>

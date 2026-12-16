@@ -4,13 +4,21 @@ export type ApiErrorKind = 'http' | 'network' | 'invalid-response';
 
 /**
  * Transport-level failure. The backend `detail` is kept for diagnostics but never rendered:
- * the UI resolves a localized message from `kind`/`status` instead.
+ * the UI resolves a localized message from `code`, `kind` and `status` instead.
  */
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number | null;
   readonly retryAfterSeconds: number | null;
   readonly problem: ProblemDetails | null;
+
+  get code() {
+    return this.problem?.code;
+  }
+
+  get details() {
+    return this.problem?.details;
+  }
 
   constructor(
     kind: ApiErrorKind,

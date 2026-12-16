@@ -121,8 +121,11 @@
         "concurrency": "Another write conflicted with this movement. Stock has been refreshed where available. Retry the same movement.",
         "keyConflict": "The operation key belongs to different movement details. Edit the movement before submitting again.",
         "rateLimit": "Too many requests. Try again shortly.",
-        "uncertain": "We could not confirm the result. Retry this movement to check or finish registration."
-      }
+        "uncertain": "We could not confirm the result. Retry this movement to check or finish registration.",
+        "inProgress": "A request with this key is still in progress. Retry the same movement.",
+        "warehouseInactive": "Warehouse unavailable for movements (inactive): {{warehouse}}. Select an active warehouse."
+      },
+      "selectedWarehouse": "the selected warehouse"
     }
   }
 }

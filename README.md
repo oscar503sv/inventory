@@ -10,7 +10,7 @@ Zorqen es un sistema de inventario para múltiples bodegas. Backend modular con 
 
 ## Estado del proyecto
 
-Backend (carpeta `backend/`) de la fase 1 completo y endurecido. El frontend (punto 5) tiene la base (shell, tokens, i18n es/en, Motion, cliente de API) y el login con gestión de sesión; faltan las pantallas de negocio. La fase 2 (punto 6) sigue sin iniciar. Validación local del 2026-12-14: backend con `bash backend/scripts/validate.sh`, compilación Release con 0 advertencias y 0 errores y **417 pruebas aprobadas, 0 fallidas, 0 omitidas** (Domain 33, Authorization 7, Application 67, API/PostgreSQL 310); frontend con typecheck, lint, build y **49 pruebas aprobadas**. La ejecución en GitHub Actions se comprueba en cada PR. El seguimiento de tareas está en el proyecto Zorqen de Orbit (clave `ZRQN`).
+Backend (carpeta `backend/`) de la fase 1 completo y endurecido. El frontend (punto 5) tiene la base (shell, tokens, i18n es/en, Motion, cliente de API) y el login con gestión de sesión; faltan las pantallas de negocio. La fase 2 (punto 6) sigue sin iniciar. La validación local del backend del 2026-12-15 con `bash backend/scripts/validate.sh` compiló en Release con 0 advertencias y 0 errores y ejecutó **440 pruebas aprobadas, 0 fallidas, 0 omitidas** (Domain 33, Authorization 7, Application 67, API/PostgreSQL 333). La validación del frontend del 2026-12-14 incluyó typecheck, lint, build y **49 pruebas aprobadas**. La ejecución en GitHub Actions se comprueba en cada PR. El seguimiento de tareas está en el proyecto Zorqen de Orbit (clave `ZRQN`).
 
 ### Seguimiento de las auditorías del 2026-11-14
 
@@ -101,13 +101,55 @@ Los textos de interfaz están en `src/features/*/locales` y `src/shared/locales`
 
 La aplicación restaura la sesión al arrancar mediante la cookie `HttpOnly`. El token de acceso permanece en memoria. Ante un `401` de una solicitud autenticada, las solicitudes concurrentes comparten una renovación y cada una reintenta una vez. En navegadores con Web Locks, las pestañas del mismo origen también turnan la rotación de la cookie. `logout` también se reintenta tras un `401` (renueva y vuelve a enviarlo) para que un token de acceso vencido no deje viva la sesión del servidor. Si la renovación falla, la aplicación borra la sesión y la caché de consultas. El cierre de sesión también limpia el estado local si falla la solicitud al servidor.
 
-Las rutas privadas redirigen a `/login?next=…` para recuperar la ruta, los parámetros y el fragmento tras iniciar sesión. Se admiten rutas relativas al mismo origen. Si el destino falta o no es válido, se abre la primera sección permitida. La API entrega los permisos efectivos en `GET /api/v1/users/me`; el menú lateral usa esos permisos y las rutas protegidas muestran un 403 localizado cuando falta autorización. Para consultar nombres en el selector de bodegas también se requiere `inventory.read`.
+Las rutas privadas redirigen a `/login?next=…` para recuperar la ruta, los parámetros y el fragmento tras iniciar sesión. Se admiten rutas relativas al mismo origen. Si el destino falta o no es válido, se abre la primera sección permitida. La API entrega los permisos efectivos en `GET /api/v1/users/me`; el menú lateral usa esos permisos y las rutas protegidas muestran un 403 localizado cuando falta autorización. El selector de bodegas acepta `inventory.read` o `warehouses.read` y solo muestra las bodegas del alcance de la cuenta.
 
 Las rutas de Operación incluyen existencias, movimientos (con detalle enlazable) y kardex. Los filtros y la paginación quedan en la URL. Las fechas de filtro abarcan días UTC completos y las tablas muestran las fechas en la zona horaria local. El kardex requiere producto y bodega, y conserva el saldo acumulado al cambiar de página. Las tablas usan TanStack Table con paginación del servidor y cargan sus pantallas bajo demanda.
 
 Desde **Movimientos → Nuevo movimiento** se pueden registrar entradas, salidas, transferencias y ajustes, según el permiso de cada tipo y las bodegas asignadas. Si el resultado de un envío es incierto, el formulario conserva el contenido y la clave de idempotencia durante el reintento. Al guardar o recuperar un movimiento ya registrado, se actualizan existencias, movimientos y kardex. Los ajustes registran la cantidad física contada y requieren confirmación.
 
+En **Catálogo → Productos** se puede buscar por SKU, código o nombre, filtrar por estado y paginar desde el servidor. La URL conserva estos filtros. Las rutas de alta y edición y la acción de desactivar dependen de los permisos efectivos. El formulario de edición envía la versión con la que se abrió. Ante una edición concurrente conserva el borrador y ofrece recargar la versión más reciente, lo que reemplaza los cambios sin guardar. Categorías, marcas y unidades de medida se consultan y crean desde sus propias pantallas.
+
+**Administración → Bodegas** muestra las bodegas del alcance efectivo del usuario con `warehouses.read` o `inventory.read`. Los filtros y la paginación se aplican en cliente porque la API devuelve la lista completa autorizada. El alta y la edición se abren en un cajón enlazable (`?new=1` y `?warehouse=<id>`). Crear, editar, activar y desactivar requieren `warehouses.manage`. El cajón permite recargar la última versión cuando hay un conflicto de edición o estado. La desactivación pide confirmación y, si hay stock o reservas, muestra cómo resolverlo y enlaza al stock filtrado para las cuentas con `inventory.read`. Al guardar se actualizan el alcance y las consultas de inventario. Las bodegas inactivas se mantienen en los filtros de consulta y se excluyen de las opciones de origen y destino en movimientos.
+
+El frontend traduce los errores de escritura a partir de `code` y `details`. Los duplicados se asocian al campo correspondiente y la falta de stock se marca en la línea del producto indicado. Si una bodega se desactiva después de seleccionarla, el formulario conserva el movimiento y pide elegir una bodega activa.
+
 El job `frontend` de `.github/workflows/validation.yml` ejecuta `npm ci`, typecheck, lint, test y build, separado del job del backend.
+
+## Contrato de productos y bodegas
+
+- Los DTO de productos y bodegas incluyen `version`, un entero sin signo de 32 bits. Enviar el valor leído con el formulario en `PUT /api/v1/products/{id}` y `PUT /api/v1/warehouses/{id}`. Ante un `409 concurrency.conflict`, volver a consultar el recurso antes de intentar otro cambio. Conservar la versión que devuelve cada escritura exitosa.
+- `GET /api/v1/warehouses` conserva el arreglo de v1. El nuevo `GET /api/v1/warehouses/{id}` devuelve el mismo DTO que el listado. Ambos aplican alcance y aceptan `warehouses.read` o `inventory.read`.
+- `POST /api/v1/warehouses` devuelve `201 Created`, el DTO y una cabecera `Location` con la URL absoluta de `/api/v1/warehouses/{id}`. El código es único y el nombre puede repetirse. Si la cuenta tiene alcance limitado, la API le asigna la bodega nueva en la misma transacción.
+- `POST /api/v1/warehouses/{id}/activate` y `POST /api/v1/warehouses/{id}/deactivate` reciben `{ "version": 123 }` y devuelven `200 OK` con el DTO vigente. Repetir la acción si la bodega ya está en el estado solicitado devuelve el DTO actual, incluso con el token anterior, y no añade otra auditoría. Si la operación cambiaría el estado, se exige la versión vigente. Una bodega con existencias o reservas no puede desactivarse. Los movimientos nuevos requieren bodegas activas en origen y destino.
+- Crear, editar, activar y desactivar bodegas requieren `warehouses.manage`. Editar y cambiar el estado también exigen alcance sobre la bodega. La migración otorga `warehouses.manage` a los roles con `users.manage` y `warehouses.read` a los roles con `inventory.read`. La migración también copia las excepciones individuales `Allow` y `Deny` de esos permisos a sus equivalentes de bodegas. Por ejemplo, un `Deny` de `users.manage` crea un `Deny` de `warehouses.manage` que prevalece sobre los permisos de rol.
+- Longitudes máximas en caracteres. Para bodegas se aceptan 32 en `code`, 256 en `name` y 512 en `address`. Para productos se aceptan 64 en `sku` y `code`, 256 en `name` y 1024 en `description`. El SKU y código del producto y el código de la bodega se establecen al crear.
+
+## Códigos de error
+
+Las respuestas `application/problem+json` incluyen `code` y `correlationId` junto con los campos ProblemDetails existentes. Los errores de validación conservan `errors`. Algunos códigos incluyen datos adicionales en `details`. El cliente puede usar `code` para traducir el error o asociarlo a un campo.
+
+| HTTP | Código | Cuándo se devuelve |
+|---|---|---|
+| 400 | `validation.failed` | Validación de entrada, JSON inválido o versión ausente |
+| 401 | `auth.required` | Falta una sesión autenticada o el token de acceso no es válido |
+| 401 | `auth.invalid_credentials` | Credenciales de inicio de sesión inválidas |
+| 401 | `auth.invalid_refresh_token` | Token de renovación inválido, vencido o revocado |
+| 403 | `forbidden` | Falta un permiso o la bodega está fuera del alcance |
+| 403 | `auth.refresh_header_required` | Falta el encabezado requerido para usar la cookie de renovación |
+| 404 | `not_found` | Recurso o ruta inexistente |
+| 409 | `conflict` | Otro conflicto de estado, como desactivar al último administrador activo |
+| 409 | `conflict.duplicate` | Valor duplicado. `details.field` identifica el campo cuando se conoce, por ejemplo `sku`, `code`, `name` o `email` |
+| 409 | `concurrency.conflict` | Versión obsoleta o conflicto de escritura en inventario |
+| 409 | `idempotency.key_conflict` | La clave ya está asociada a otro contenido o tipo de movimiento |
+| 409 | `idempotency.in_progress` | Otra solicitud ganó la escritura simultánea con la misma clave. Reintentar con la misma clave y el mismo contenido |
+| 409 | `warehouse.has_stock` | La bodega aún tiene existencias o reservas. Incluye `details.warehouseId` |
+| 422 | `warehouse.inactive` | La bodega de origen o destino está inactiva. Incluye `details.warehouseId` |
+| 422 | `stock.insufficient` | El saldo disponible o reservado impide el movimiento. Incluye `details.productId` y `details.warehouseId` |
+| 422 | `business_rule` | Otra regla de negocio, como exigir productos activos para un movimiento |
+| 429 | `rate_limited` | Se agotó la cuota de solicitudes |
+| 500 | `internal` | Error interno con mensaje público genérico |
+| 503 | `service_unavailable` | La base de datos aún no está preparada |
+| Otro 4xx | `http_error` | Otros errores HTTP, como método o tipo de contenido no admitido |
 
 ## Contrato de movimientos e integridad
 

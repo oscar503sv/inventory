@@ -4,7 +4,14 @@ import { z } from 'zod';
 export const problemDetailsSchema = z.object({
   type: z.string().optional(),
   code: z.string().optional(),
-  productId: z.uuid().optional(),
+  details: z
+    .object({
+      field: z.string().min(1).optional().catch(undefined),
+      productId: z.uuid().optional().catch(undefined),
+      warehouseId: z.uuid().optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
   title: z.string().optional(),
   status: z.number().int().optional(),
   detail: z.string().optional(),

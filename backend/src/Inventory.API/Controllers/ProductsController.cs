@@ -33,7 +33,7 @@ public sealed class ProductsController : ApiControllerBase
     }
 
     public sealed record UpdateProductRequest(
-        string Name, string Description, Guid CategoryId, Guid BrandId, Guid UnitOfMeasureId, decimal MinimumStock);
+        string Name, string Description, Guid CategoryId, Guid BrandId, Guid UnitOfMeasureId, decimal MinimumStock, uint? Version);
 
     [HttpPut("{id:guid}")]
     [RequirePermission(Permissions.Products.Update)]
@@ -41,7 +41,7 @@ public sealed class ProductsController : ApiControllerBase
         Guid id, [FromBody] UpdateProductRequest request, CancellationToken ct)
         => Ok(await Sender.Send(new UpdateProductCommand(
             id, request.Name, request.Description, request.CategoryId,
-            request.BrandId, request.UnitOfMeasureId, request.MinimumStock), ct));
+            request.BrandId, request.UnitOfMeasureId, request.MinimumStock, request.Version), ct));
 
     [HttpDelete("{id:guid}")]
     [RequirePermission(Permissions.Products.Delete)]

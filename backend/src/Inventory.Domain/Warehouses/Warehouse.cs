@@ -12,6 +12,8 @@ public sealed class Warehouse : AggregateRoot
     public string Address { get; private set; } = null!;
     public WarehouseStatus Status { get; private set; }
 
+    public uint Version { get; private set; }
+
     private Warehouse() { }
 
     public static Warehouse Create(string code, string name, string address)

@@ -19,6 +19,8 @@ public sealed class Product : AggregateRoot
     public decimal MinimumStock { get; private set; }
     public bool IsActive { get; private set; }
 
+    public uint Version { get; private set; }
+
     private Product() { }
 
     public static Product Create(
