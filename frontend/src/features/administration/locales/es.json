@@ -6,7 +6,72 @@
     },
     "warehouses": {
       "title": "Bodegas",
-      "description": "Bodegas disponibles y su estado operativo."
+      "description": "Bodegas disponibles y su estado operativo.",
+      "newAction": "Nueva bodega",
+      "createTitle": "Nueva bodega",
+      "editTitle": "Editar bodega",
+      "createDescription": "Completa los datos de la nueva bodega. El código se guarda en mayúsculas.",
+      "editDescription": "Actualiza el nombre o la dirección de {{code}}. El código no se puede cambiar.",
+      "editDescriptionFallback": "Actualiza los datos de la bodega. El código no se puede cambiar.",
+      "columns": {
+        "code": "Código",
+        "name": "Nombre",
+        "address": "Dirección",
+        "status": "Estado",
+        "actions": "Acciones"
+      },
+      "fields": {
+        "code": "Código",
+        "name": "Nombre",
+        "address": "Dirección (opcional)"
+      },
+      "status": {
+        "Active": "Activa",
+        "Inactive": "Inactiva"
+      },
+      "filters": {
+        "search": "Buscar",
+        "searchPlaceholder": "Código, nombre o dirección",
+        "status": "Estado",
+        "allStatuses": "Todos los estados"
+      },
+      "statusFilter": {
+        "Active": "Activas",
+        "Inactive": "Inactivas"
+      },
+      "empty": "No hay bodegas disponibles en tu alcance.",
+      "emptyFiltered": "Ninguna bodega coincide con estos filtros.",
+      "noAddress": "Sin dirección",
+      "editAction": "Editar",
+      "editNamed": "Editar {{name}}",
+      "cancel": "Cancelar",
+      "submit": {
+        "create": "Crear bodega",
+        "edit": "Guardar cambios",
+        "saving": "Guardando…"
+      },
+      "notices": {
+        "created": "Se creó la bodega {{code}}.",
+        "updated": "Se actualizó la bodega {{code}}."
+      },
+      "forbidden": "No tienes permisos para administrar bodegas.",
+      "notFound": "La bodega no existe o está fuera de tu alcance.",
+      "errors": {
+        "codeRequired": "Ingresa un código.",
+        "codeTooLong": "Usa 32 caracteres o menos.",
+        "duplicateCode": "Ya existe una bodega con ese código.",
+        "nameRequired": "Ingresa un nombre.",
+        "nameTooLong": "Usa 256 caracteres o menos.",
+        "duplicateName": "Ya existe una bodega con ese nombre.",
+        "addressTooLong": "Usa 512 caracteres o menos.",
+        "serverField": "Revisa este valor y vuelve a intentarlo.",
+        "validation": "No se pudo guardar la bodega. Revisa los datos enviados.",
+        "duplicate": "Ya existe una bodega con ese código o nombre.",
+        "conflict": "Otra operación modificó los datos. Recarga la página e inténtalo de nuevo.",
+        "forbidden": "No tienes permisos para administrar bodegas.",
+        "notFound": "La bodega no existe o está fuera de tu alcance.",
+        "rateLimit": "Demasiadas solicitudes. Reintenta en {{seconds}} s."
+      }
     },
     "audit": {
       "title": "Auditoría",

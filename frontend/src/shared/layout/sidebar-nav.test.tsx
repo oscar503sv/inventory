@@ -26,11 +26,12 @@ describe('SidebarNav', () => {
     expect(screen.getByRole('link', { name: 'Existencias' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Movimientos' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Kardex' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Bodegas' })).toBeInTheDocument();
 
     expect(screen.queryByRole('link', { name: 'Productos' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Usuarios' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Catálogo' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Administración' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Administración' })).toBeInTheDocument();
   });
 
   it('shows an empty state without permissions', () => {

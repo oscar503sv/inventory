@@ -74,8 +74,20 @@ function open(
           });
         case '/api/v1/warehouses':
           return Response.json([
-            { id: WAREHOUSE, name: 'Central', status: 'Active' },
-            { id: OTHER_WAREHOUSE, name: 'Otra bodega', status: 'Active' },
+            {
+              id: WAREHOUSE,
+              code: 'CENT',
+              name: 'Central',
+              address: 'Calle 1',
+              status: 'Active',
+            },
+            {
+              id: OTHER_WAREHOUSE,
+              code: 'OTRA',
+              name: 'Otra bodega',
+              address: 'Calle 2',
+              status: 'Active',
+            },
           ]);
         default:
           return Response.json({ items: [], page: 1, pageSize, totalCount: 0, totalPages: 0 });

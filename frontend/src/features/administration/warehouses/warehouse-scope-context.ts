@@ -1,9 +1,9 @@
 import { createContext, useContext } from 'react';
 
-import type { listWarehouses } from './api';
+import type { Warehouse } from './api';
 
 interface WarehouseScope {
-  warehouses: Awaited<ReturnType<typeof listWarehouses>>;
+  warehouses: Warehouse[];
   warehouseId: string | null;
   selectWarehouse(id: string | null): void;
   isLoading: boolean;

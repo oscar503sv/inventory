@@ -50,7 +50,8 @@
     "placeholder": "All available warehouses",
     "empty": "No warehouses available",
     "loading": "Loading warehouses…",
-    "unavailable": "Warehouses could not be loaded"
+    "unavailable": "Warehouses could not be loaded",
+    "inactiveOption": "{{name}} (Inactive)"
   },
   "account": {
     "menu": "Account menu",

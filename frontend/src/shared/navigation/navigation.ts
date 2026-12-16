@@ -116,7 +116,7 @@ export const navigationSections: readonly NavigationSection[] = [
         path: '/administration/warehouses',
         labelKey: 'nav.items.warehouses',
         icon: Warehouse,
-        requiredPermission: permissionCodes.usersManage,
+        requiredPermission: permissionCodes.inventoryRead,
       },
       {
         id: 'audit',

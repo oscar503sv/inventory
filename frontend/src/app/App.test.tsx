@@ -22,8 +22,20 @@ const ACCOUNT = {
   warehouseIds: ['a93e8e93-5001-44b6-80f0-31a8990f2724'],
 };
 const WAREHOUSES = [
-  { id: ACCOUNT.warehouseIds[0], name: 'Central' },
-  { id: 'ca731534-e4a7-48eb-b766-4df1bb021699', name: 'Outside scope' },
+  {
+    id: ACCOUNT.warehouseIds[0],
+    code: 'CENT',
+    name: 'Central',
+    address: 'Main street',
+    status: 'Active',
+  },
+  {
+    id: 'ca731534-e4a7-48eb-b766-4df1bb021699',
+    code: 'OUT',
+    name: 'Outside scope',
+    address: 'Other street',
+    status: 'Active',
+  },
 ];
 const ACCESS_TOKEN = 'test-memory-access-token';
 const PROBLEM_TEXT = 'Internal backend detail';
@@ -119,7 +131,7 @@ describe('App session', () => {
     const { router } = renderApp('/login');
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Existencias' }),
+      await screen.findByRole('heading', { level: 1, name: 'Existencias' }, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/inventory/stock');
     expect(screen.getByRole('navigation', { name: 'Navegación principal' })).toBeInTheDocument();

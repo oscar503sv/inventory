@@ -20,7 +20,10 @@ export function WarehouseSelector() {
         ? 'warehouse.empty'
         : 'warehouse.placeholder';
 
-  const selectedName = warehouses.find(({ id }) => id === warehouseId)?.name;
+  const optionLabel = ({ name, status }: (typeof warehouses)[number]) =>
+    status === 'Inactive' ? t('warehouse.inactiveOption', { name }) : name;
+  const selected = warehouses.find(({ id }) => id === warehouseId);
+  const selectedName = selected ? optionLabel(selected) : undefined;
 
   return (
     <div className="relative flex min-h-9 min-w-0 items-center rounded-md border border-input bg-surface focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring hover:bg-surface-muted md:max-w-xs">
@@ -41,9 +44,9 @@ export function WarehouseSelector() {
       >
         <option value="">{t(label)}</option>
         {!error &&
-          warehouses.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
+          warehouses.map((warehouse) => (
+            <option key={warehouse.id} value={warehouse.id}>
+              {optionLabel(warehouse)}
             </option>
           ))}
       </select>

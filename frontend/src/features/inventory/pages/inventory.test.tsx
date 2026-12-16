@@ -70,7 +70,15 @@ function open(path: string, override?: (url: URL) => Promise<Response> | Respons
           hasAllWarehousesAccess: false,
         });
       case '/api/v1/warehouses':
-        return Response.json([{ id: WAREHOUSE, name: 'Bodega Central' }]);
+        return Response.json([
+          {
+            id: WAREHOUSE,
+            code: 'CENT',
+            name: 'Bodega Central',
+            address: 'Calle 1',
+            status: 'Active',
+          },
+        ]);
       case '/api/v1/products':
         return page([PRODUCT_RECORD], url);
       case '/api/v1/products/' + PRODUCT:

@@ -107,6 +107,8 @@ Las rutas de Operación incluyen existencias, movimientos (con detalle enlazable
 
 Desde **Movimientos → Nuevo movimiento** se pueden registrar entradas, salidas, transferencias y ajustes, según el permiso de cada tipo y las bodegas asignadas. Si el resultado de un envío es incierto, el formulario conserva el contenido y la clave de idempotencia durante el reintento. Al guardar o recuperar un movimiento ya registrado, se actualizan existencias, movimientos y kardex. Los ajustes registran la cantidad física contada y requieren confirmación.
 
+**Administración → Bodegas** muestra las bodegas del alcance efectivo del usuario y requiere `inventory.read`; la búsqueda, el filtro por estado y la paginación se aplican en cliente porque `GET /api/v1/warehouses` devuelve la lista completa autorizada sin parámetros. El alta y la edición se abren en un cajón enlazable (`?new=1` y `?warehouse=<id>`), requieren `users.manage`, validan los mismos límites que el backend y muestran los errores `400`/`422`/`409` localizados. Al guardar se invalidan las consultas compartidas de bodegas e inventario para actualizar el selector de la cabecera, que marca las bodegas inactivas y deja de seleccionar una bodega que ya no está disponible. El contrato actual no expone activación ni desactivación de bodegas.
+
 El job `frontend` de `.github/workflows/validation.yml` ejecuta `npm ci`, typecheck, lint, test y build, separado del job del backend.
 
 ## Contrato de movimientos e integridad
