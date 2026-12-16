@@ -81,12 +81,7 @@ export function ProductForm({
     } catch (error) {
       handleError(
         error,
-        product
-          ? []
-          : [
-              { field: 'sku', code: 'duplicate_sku', detail: /^A product with SKU /i },
-              { field: 'code', code: 'duplicate_code', detail: /^A product with code /i },
-            ],
+        product ? [] : [{ field: 'sku', code: 'duplicate_sku', detail: /^A product with SKU /i }],
       );
     }
   }

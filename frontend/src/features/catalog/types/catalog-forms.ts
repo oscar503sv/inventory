@@ -11,7 +11,7 @@ function boundedText(max: number) {
 }
 
 function requiredText(max: number) {
-  return boundedText(max).min(1, REQUIRED);
+  return z.string().max(max, TOO_LONG).trim().min(1, REQUIRED);
 }
 
 const reference = catalogId.refine((id) => id !== '00000000-0000-0000-0000-000000000000');

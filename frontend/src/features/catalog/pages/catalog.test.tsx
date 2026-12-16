@@ -1,6 +1,7 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/app/App';
@@ -9,6 +10,9 @@ import { accessTokenStore } from '@/shared/api/client';
 import { permissionCodes } from '@/shared/auth/permissions';
 import { createQueryClient } from '@/shared/query/query-client';
 import { productKeys } from '@/shared/query/product-keys';
+
+import { useProductFilters } from '../hooks/use-product-filters';
+import { catalogFormSchema, productEditSchema, productFormSchema } from '../types/catalog-forms';
 
 const PRODUCT = {
   id: 'a93e8e93-5001-44b6-80f0-31a8990f2724',
@@ -39,6 +43,7 @@ function open(
     permissions?: string[];
     productReplies?: Response[];
     categoryReplies?: Response[];
+    deactivateReplies?: Response[];
     listStatus?: number;
   } = {},
 ) {
@@ -84,6 +89,8 @@ function open(
           return Response.json([{ id: PRODUCT.unitOfMeasureId, name: 'Pieza', code: 'PZ' }]);
         case PRODUCT_API + '/' + PRODUCT.id:
           if (method === 'DELETE') {
+            const planned = options.deactivateReplies?.shift();
+            if (planned) return planned;
             product.isActive = false;
             return new Response(null, { status: 204 });
           }
@@ -134,37 +141,55 @@ async function fillProduct(user: ReturnType<typeof userEvent.setup>) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   accessTokenStore.clear();
   localStorage.clear();
 });
 
 describe('product catalog', () => {
-  it('uses URL paging and status, then searches once after the draft settles', async () => {
-    const { user, reads, router } = open(BASE + '?page=2&isActive=true');
+  it('reads the search, page and status from the URL and sends them to the API', async () => {
+    const { user, reads, router } = open(BASE + '?page=2&isActive=true&search=Taladro');
     expect(
       await screen.findByRole('cell', { name: 'Herramientas' }, { timeout: 4000 }),
     ).toBeVisible();
     expect(screen.getByRole('combobox', { name: 'Estado' })).toHaveValue('true');
+    expect(screen.getByRole('searchbox', { name: /buscar por/i })).toHaveValue('Taladro');
     expect(screen.getByText('Página 2 de 2 · 38 resultados')).toBeVisible();
-    const search = screen.getByRole('searchbox', { name: /buscar por/i });
-    await user.type(search, 'Taladro');
-    expect(reads.filter((url) => url.pathname === PRODUCT_API)).toHaveLength(1);
-    await waitFor(() => expect(router.state.location.search).toBe('?isActive=true&search=Taladro'));
-    await waitFor(() =>
-      expect(
-        reads
-          .filter((url) => url.pathname === PRODUCT_API)
-          .map((url) => url.searchParams.get('search')),
-      ).toEqual([null, 'Taladro']),
-    );
-    await screen.findByText('Página 1 de 2 · 38 resultados');
-    expect(search).toHaveFocus();
-    await user.click(await screen.findByRole('button', { name: 'Página siguiente' }));
-    await waitFor(() => expect(router.state.location.search).toContain('page=2'));
+    const request = reads.find(({ pathname }) => pathname === PRODUCT_API);
+    expect(Object.fromEntries(request?.searchParams ?? [])).toEqual({
+      page: '2',
+      pageSize: '20',
+      search: 'Taladro',
+      isActive: 'true',
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Página anterior' }));
+    expect(router.state.location.search).toBe('?isActive=true&search=Taladro&pageSize=20');
     await user.click(screen.getByRole('button', { name: 'Restablecer filtros' }));
-    await waitFor(() => expect(router.state.location.search).toBe(''));
-    expect(search).toHaveValue('');
+    expect(router.state.location.search).toBe('');
+    expect(screen.getByRole('searchbox', { name: /buscar por/i })).toHaveValue('');
+  });
+
+  it('commits only the final search draft to the URL after 300 ms and resets the page', () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(useProductFilters, {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <MemoryRouter initialEntries={[BASE + '?page=2&isActive=true']}>{children}</MemoryRouter>
+      ),
+    });
+
+    act(() => result.current.setDraft('Tala'));
+    act(() => vi.advanceTimersByTime(200));
+    act(() => result.current.setDraft('Taladro'));
+    act(() => vi.advanceTimersByTime(299));
+
+    expect(result.current.search.toString()).toBe('page=2&isActive=true');
+    expect(result.current.draft).toBe('Taladro');
+
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current.search.toString()).toBe('isActive=true&search=Taladro');
+    expect(result.current.paging.page).toBe(1);
   });
 
   it('focuses required fields, sends a clean create payload and invalidates product lookups', async () => {
@@ -273,6 +298,40 @@ describe('product catalog', () => {
     ]);
   });
 
+  it('shows a localized 404 when editing a missing product', async () => {
+    const missingId = 'cb936036-a831-4482-9c69-6b01dc8cbff4';
+    const { reads, writes } = open(BASE + '/' + missingId + '/edit?page=2');
+    expect(await screen.findByRole('alert')).toHaveTextContent('El recurso solicitado no existe.');
+    expect(reads.some(({ pathname }) => pathname === PRODUCT_API + '/' + missingId)).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Volver a productos' })).toHaveAttribute(
+      'href',
+      BASE + '?page=2',
+    );
+    expect(writes).toHaveLength(0);
+  });
+
+  it('announces a failed deactivation and allows retrying from the same dialog', async () => {
+    const { user, writes } = open(BASE, {
+      deactivateReplies: [new Response(null, { status: 500 })],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Desactivar Taladro' }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    const confirm = dialog.getByRole('button', { name: 'Desactivar' });
+    await user.click(confirm);
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'El servidor no pudo completar la operación.',
+    );
+    expect(confirm).toBeEnabled();
+    expect(writes).toHaveLength(1);
+
+    await user.click(confirm);
+    expect(await screen.findByText('Producto desactivado.')).toBeVisible();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('cell', { name: 'Inactivo' })).toBeVisible();
+    expect(writes.map(({ method }) => method)).toEqual(['DELETE', 'DELETE']);
+  });
+
   it('hides write actions, guards direct URLs', async () => {
     const { router } = open(BASE, { permissions: [permissionCodes.productsRead] });
     await screen.findByRole('cell', { name: /Taladro/ });
@@ -326,5 +385,29 @@ describe('product catalog', () => {
       body: { name: 'Equipo', description: 'Nuevas herramientas' },
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['catalog', 'references', 'categories'] });
+  });
+});
+
+describe('catalog form length limits', () => {
+  it.each([
+    { label: 'new product SKU', key: 'sku', limit: 64, schema: productFormSchema },
+    { label: 'new product name', key: 'name', limit: 256, schema: productFormSchema },
+    { label: 'edited product name', key: 'name', limit: 256, schema: productEditSchema },
+    { label: 'category name', key: 'name', limit: 128, schema: catalogFormSchema('categories') },
+  ] as const)('checks the raw length of $label before trimming', ({ key, limit, schema }) => {
+    const values = { ...PRODUCT, minimumStock: String(PRODUCT.minimumStock) };
+    const atLimit = 'A'.repeat(limit);
+
+    expect(schema.parse({ ...values, [key]: atLimit })).toHaveProperty(key, atLimit);
+    expect(schema.parse({ ...values, [key]: ' ' + atLimit.slice(1) })).toHaveProperty(
+      key,
+      atLimit.slice(1),
+    );
+    for (const extra of ['A', ' ']) {
+      const result = schema.safeParse({ ...values, [key]: atLimit + extra });
+      expect(result.error?.issues).toEqual([
+        expect.objectContaining({ path: [key], message: 'tooLong' }),
+      ]);
+    }
   });
 });
