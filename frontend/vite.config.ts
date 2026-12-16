@@ -50,5 +50,8 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     restoreMocks: true,
     css: false,
+    // The React app tests render the full shell; parallel workers starve each other under
+    // load and make Testing Library's default async timeout flaky.
+    maxWorkers: 1,
   },
 });

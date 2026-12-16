@@ -8,9 +8,13 @@ import { App } from '@/app/App';
 import { appRoutes } from '@/app/router';
 import { accessTokenStore } from '@/shared/api/client';
 import { createQueryClient } from '@/shared/query/query-client';
+import { WAREHOUSE_IDS, warehouseFixture } from '@/test/warehouses';
+import '@/features/inventory/pages/StockPage';
+import '@/features/inventory/pages/MovementsPage';
+import '@/features/inventory/pages/KardexPage';
 
 const PRODUCT = 'a93e8e93-5001-44b6-80f0-31a8990f2724';
-const WAREHOUSE = 'ca731534-e4a7-48eb-b766-4df1bb021699';
+const WAREHOUSE = WAREHOUSE_IDS.central;
 const MOVEMENT = '4f1e5d64-3ea5-4e1f-9d3f-9b2f7b1c0a11';
 const USER = '971bd938-7970-40d6-8c8d-e1be4734f238';
 const DATE = '2025-01-03T15:00:00Z';
@@ -70,15 +74,7 @@ function open(path: string, override?: (url: URL) => Promise<Response> | Respons
           hasAllWarehousesAccess: false,
         });
       case '/api/v1/warehouses':
-        return Response.json([
-          {
-            id: WAREHOUSE,
-            code: 'CENT',
-            name: 'Bodega Central',
-            address: 'Calle 1',
-            status: 'Active',
-          },
-        ]);
+        return Response.json([warehouseFixture({ id: WAREHOUSE, name: 'Bodega Central' })]);
       case '/api/v1/products':
         return page([PRODUCT_RECORD], url);
       case '/api/v1/products/' + PRODUCT:
@@ -112,7 +108,7 @@ function open(path: string, override?: (url: URL) => Promise<Response> | Respons
   });
   vi.stubGlobal('fetch', request);
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   render(<App appRouter={router} client={createQueryClient()} />);
   return { user, request, router };
 }
@@ -193,6 +189,31 @@ describe('Inventory queries', () => {
     await user.click(screen.getByRole('button', { name: 'Producto Todos los productos' }));
     await user.click(await screen.findByRole('option', { name: 'Rodamiento · QA-PRODUCT' }));
     expect(screen.getByText('1 filtro aplicado')).toBeVisible();
+  });
+
+  it('drops an orphan stored warehouse id before querying stock', async () => {
+    const removed = '11111111-1111-4111-8111-111111111111';
+    localStorage.setItem('inventory.warehouseId', removed);
+    const { router, request } = open('/inventory/stock');
+
+    await waitFor(() => expect(localStorage.getItem('inventory.warehouseId')).toBeNull());
+    expect(
+      await screen.findByRole('button', { name: 'Bodega Todas las bodegas autorizadas' }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(new URLSearchParams(router.state.location.search).get('warehouseId')).toBe('all'),
+    );
+
+    const stockRequests = request.mock.calls
+      .map(([url]) => new URL(String(url), location.origin))
+      .filter(({ pathname }) => pathname === '/api/v2/inventory/stock');
+    expect(stockRequests.length).toBeGreaterThan(0);
+    expect(
+      stockRequests.every((url) => {
+        const warehouseId = url.searchParams.get('warehouseId');
+        return warehouseId === null || warehouseId === 'all';
+      }),
+    ).toBe(true);
   });
 
   it('shows the minimum indicator and formats stock and dates in Spanish and English', async () => {

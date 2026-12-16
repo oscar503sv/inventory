@@ -1,6 +1,6 @@
 import { webcrypto } from 'node:crypto';
 
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,11 +9,14 @@ import { App } from '@/app/App';
 import { appRoutes } from '@/app/router';
 import { accessTokenStore } from '@/shared/api/client';
 import { createQueryClient } from '@/shared/query/query-client';
+import { WAREHOUSE_IDS, warehouseFixture } from '@/test/warehouses';
 
 import type { MovementType } from '../api/inventory';
+import '@/features/inventory/pages/MovementFormPage';
+import '@/features/inventory/pages/MovementsPage';
 
-const WAREHOUSE = 'ca731534-e4a7-48eb-b766-4df1bb021699';
-const OTHER_WAREHOUSE = 'ccb87ee8-e19f-4018-9bc8-6d9317415805';
+const WAREHOUSE = WAREHOUSE_IDS.central;
+const OTHER_WAREHOUSE = WAREHOUSE_IDS.north;
 const PRODUCT = 'a93e8e93-5001-44b6-80f0-31a8990f2724';
 const USER = '971bd938-7970-40d6-8c8d-e1be4734f238';
 const BASE = '/inventory/movements';
@@ -74,27 +77,20 @@ function open(
           });
         case '/api/v1/warehouses':
           return Response.json([
-            {
-              id: WAREHOUSE,
-              code: 'CENT',
-              name: 'Central',
-              address: 'Calle 1',
-              status: 'Active',
-            },
-            {
+            warehouseFixture({ id: WAREHOUSE, name: 'Central' }),
+            warehouseFixture({
               id: OTHER_WAREHOUSE,
               code: 'OTRA',
               name: 'Otra bodega',
               address: 'Calle 2',
-              status: 'Active',
-            },
+            }),
           ]);
         default:
           return Response.json({ items: [], page: 1, pageSize, totalCount: 0, totalPages: 0 });
       }
     }),
   );
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   const client = createQueryClient();
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   const { unmount } = render(<App appRouter={router} client={client} />);
@@ -106,9 +102,7 @@ async function chooseWarehouse(
   label: string,
   name: string,
 ) {
-  await user.click(
-    await screen.findByRole('button', { name: new RegExp('^' + label + ' ') }, { timeout: 4000 }),
-  );
+  await user.click(await screen.findByRole('button', { name: new RegExp('^' + label + ' ') }));
   await user.click(
     await within(await screen.findByRole('listbox', { name: label })).findByRole('option', {
       name,
@@ -216,6 +210,7 @@ describe('movement write flows', () => {
     await user.type(quantity, '0');
     await user.click(screen.getByRole('button', { name: 'Registrar movimiento' }));
     expect(writes).toHaveLength(1);
+    await waitFor(() => expect(quantity).toBeEnabled());
     await user.clear(quantity);
     await user.type(quantity, '2');
     await user.click(screen.getByRole('button', { name: 'Registrar movimiento' }));
@@ -262,10 +257,10 @@ describe('movement write flows', () => {
     ).toBe(true);
     if (status === 429) {
       expect(screen.getByRole('button', { name: 'Registrar movimiento' })).toBeDisabled();
-      await waitFor(
-        () => expect(screen.getByRole('button', { name: 'Registrar movimiento' })).toBeEnabled(),
-        { timeout: 1800 },
-      );
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 1100));
+      });
+      expect(screen.getByRole('button', { name: 'Registrar movimiento' })).toBeEnabled();
       await user.click(screen.getByRole('button', { name: 'Registrar movimiento' }));
       await waitFor(() => expect(writes).toEqual([writes[0], writes[0]]));
     }

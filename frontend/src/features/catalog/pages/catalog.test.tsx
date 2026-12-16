@@ -13,6 +13,9 @@ import { productKeys } from '@/shared/query/product-keys';
 
 import { useProductFilters } from '../hooks/use-product-filters';
 import { catalogFormSchema, productEditSchema, productFormSchema } from '../types/catalog-forms';
+import '@/features/catalog/pages/ProductsPage';
+import '@/features/catalog/pages/CategoriesPage';
+import '@/features/catalog/pages/ProductFormPage';
 
 const PRODUCT = {
   id: 'a93e8e93-5001-44b6-80f0-31a8990f2724',
@@ -65,6 +68,8 @@ function open(
       if (method === 'GET') reads.push(url);
       else writes.push({ path: pathname, method, body });
       switch (pathname) {
+        case '/api/v1/warehouses':
+          return Response.json([]);
         case '/api/v1/users/me':
           return Response.json({
             id: USER_ID,
@@ -116,7 +121,7 @@ function open(
     }),
   );
 
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   const client = createQueryClient();
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   render(<App appRouter={router} client={client} />);
@@ -150,9 +155,7 @@ afterEach(() => {
 describe('product catalog', () => {
   it('reads the search, page and status from the URL and sends them to the API', async () => {
     const { user, reads, router } = open(BASE + '?page=2&isActive=true&search=Taladro');
-    expect(
-      await screen.findByRole('cell', { name: 'Herramientas' }, { timeout: 4000 }),
-    ).toBeVisible();
+    expect(await screen.findByRole('cell', { name: 'Herramientas' })).toBeVisible();
     expect(screen.getByRole('combobox', { name: 'Estado' })).toHaveValue('true');
     expect(screen.getByRole('searchbox', { name: /buscar por/i })).toHaveValue('Taladro');
     expect(screen.getByText('Página 2 de 2 · 38 resultados')).toBeVisible();
