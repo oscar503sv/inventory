@@ -44,7 +44,7 @@ public sealed class UpdateUserHandler(IApplicationDbContext db, IDateTimeProvide
             if (isAdministrator && user.IsActive && !request.IsActive)
                 await AdministratorUpdateGuard.EnsureReplacementAsync(db, user.Id, administratorRoleId, ct);
             if (await db.Users.AnyAsync(u => u.Id != user.Id && u.Email == email, ct))
-                throw new ConflictException("Email is already in use.");
+                throw ConflictException.Duplicate("email", "Email is already in use.");
             user.UpdateProfile(email, request.UserName, request.FullName);
             if (request.IsActive)
             {

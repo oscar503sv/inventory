@@ -1,3 +1,4 @@
+using Inventory.Domain.Common;
 using FluentValidation;
 using Inventory.Application.Common.Abstractions;
 using Inventory.Application.Common.Exceptions;
@@ -62,7 +63,7 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, AuthSess
         {
             _logger.LogWarning("Failed login for account {AccountHash} from {ClientIp}",
                 AccountPseudonymizer.Pseudonymize(email), _currentUser.IpAddress ?? "unknown");
-            throw new UnauthorizedException("Invalid credentials.");
+            throw new UnauthorizedException("Invalid credentials.", ErrorCodes.InvalidCredentials);
         }
 
         var roleIds = user.Roles.Select(r => r.RoleId).ToList();
@@ -80,7 +81,7 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, AuthSess
         {
             if (!await _db.Users.AnyAsync(u => u.Id == user.Id && u.IsActive && u.SecurityStamp == user.SecurityStamp,
                 cancellationToken))
-                throw new UnauthorizedException("Invalid credentials.");
+                throw new UnauthorizedException("Invalid credentials.", ErrorCodes.InvalidCredentials);
 
             _db.RefreshTokens.Add(new RefreshToken(user.Id, tokenHash, now, refreshExpiry));
             await _db.SaveChangesAsync(cancellationToken);

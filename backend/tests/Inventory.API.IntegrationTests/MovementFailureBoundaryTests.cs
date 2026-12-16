@@ -62,6 +62,26 @@ public sealed class MovementFailureBoundaryTests(PostgresApiFixture fixture) : I
         Assert.Equal(audit, await db.AuditLogs.CountAsync());
     }
 
+    [Fact]
+    public async Task Unexpected_failure_returns_internal_problem_without_exception_details()
+    {
+        using var factory = fixture.Factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddScoped<IMovementNumberGenerator, FailingNumber>()));
+        var helper = new OperationalApiData(factory);
+        var data = await helper.SeedAsync();
+        using var client = await helper.LoginAsync();
+        var problem = await OperationalApiData.ProblemAsync(await client.PostAsJsonAsync("/api/v1/inventory/entries",
+            new CreateEntryCommand(data.Source, [new(data.Product, 1)], IdempotencyKey: Guid.NewGuid())),
+            HttpStatusCode.InternalServerError, "internal");
+        Assert.Equal("An unexpected error occurred.", problem.Detail);
+    }
+
+    private sealed class FailingNumber : IMovementNumberGenerator
+    {
+        public Task<string> NextAsync(MovementType type, CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("Unexpected error from the movement number generator.");
+    }
+
     private sealed class FixedNumber(string number) : IMovementNumberGenerator
     {
         public Task<string> NextAsync(MovementType type, CancellationToken cancellationToken = default) => Task.FromResult(number);

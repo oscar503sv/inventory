@@ -22,7 +22,7 @@ public sealed class ExceptionHandlingMiddleware
         {
             await _next(context);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!context.Response.HasStarted && !context.RequestAborted.IsCancellationRequested)
         {
             await HandleAsync(context, ex);
         }
@@ -41,13 +41,21 @@ public sealed class ExceptionHandlingMiddleware
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred")
         };
 
+        var (code, details) = exception switch
+        {
+            UnauthorizedException unauthorized => (unauthorized.Code, null),
+            ConflictException conflict => (conflict.Code, conflict.Details),
+            DomainException domain => (domain.Code, domain.Details),
+            _ => (ProblemResponses.CodeForStatus(status), null)
+        };
+
         if (status == StatusCodes.Status401Unauthorized)
             context.Response.Headers.WWWAuthenticate = "Bearer";
 
         if (status == StatusCodes.Status500InternalServerError)
             _logger.LogError(exception, "Unhandled exception");
         else
-            _logger.LogWarning("{Title}: {Message}", title, exception.Message);
+            _logger.LogWarning("Request rejected with {ErrorCode}", code);
 
         var problem = new ProblemDetails
         {
@@ -55,6 +63,10 @@ public sealed class ExceptionHandlingMiddleware
             Title = title,
             Detail = status == StatusCodes.Status500InternalServerError ? "An unexpected error occurred." : exception.Message
         };
+
+        problem.Extensions["code"] = code;
+        if (details is not null)
+            problem.Extensions["details"] = details;
 
         if (exception is ValidationException validation)
             problem.Extensions["errors"] = validation.Errors;

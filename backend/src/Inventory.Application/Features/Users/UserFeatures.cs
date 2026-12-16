@@ -47,7 +47,7 @@ public sealed class CreateUserCommandHandler : IRequestHandler<CreateUserCommand
     {
         var email = request.Email.Trim().ToLowerInvariant();
         if (await _db.Users.AnyAsync(u => u.Email == email, cancellationToken))
-            throw new ConflictException("Email is already in use.");
+            throw ConflictException.Duplicate("email", "Email is already in use.");
 
         var roleIds = request.RoleIds?.Distinct().ToList() ?? [];
         await UserAccessReferences.ValidateAsync(_db, roleIds, request.WarehouseScopeIds ?? [], [], cancellationToken);

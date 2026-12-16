@@ -18,6 +18,7 @@ public static class RoleDefinitions
             [
                 Permissions.Products.Read,
                 Permissions.Inventory.Read,
+                Permissions.Warehouses.Read,
                 Permissions.Inventory.EntryCreate,
                 Permissions.Inventory.ExitCreate,
                 Permissions.Inventory.AdjustCreate,
@@ -32,6 +33,7 @@ public static class RoleDefinitions
             [
                 Permissions.Products.Read,
                 Permissions.Inventory.Read,
+                Permissions.Warehouses.Read,
                 Permissions.Inventory.EntryCreate,
                 Permissions.Inventory.ExitCreate,
                 Permissions.Inventory.TransferCreate
@@ -41,6 +43,7 @@ public static class RoleDefinitions
             [
                 Permissions.Products.Read,
                 Permissions.Inventory.Read,
+                Permissions.Warehouses.Read,
                 Permissions.Reports.Read,
                 Permissions.Audit.Read
             ],
@@ -49,6 +52,7 @@ public static class RoleDefinitions
             [
                 Permissions.Products.Read,
                 Permissions.Inventory.Read,
+                Permissions.Warehouses.Read,
                 Permissions.Reports.Read
             ]
         };

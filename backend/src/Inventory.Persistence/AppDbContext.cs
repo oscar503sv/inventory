@@ -11,12 +11,12 @@ using Npgsql;
 
 namespace Inventory.Persistence;
 
-public sealed class AppDbContext : DbContext, IApplicationDbContext
+public sealed class AppDbContext : DbContext, IApplicationDbContext, IWarehouseTransaction
 {
     // Every administrator profile/access PUT must use this same transaction-scoped lock.
     internal const long AdministratorUpdateLockKey = 471047;
     private readonly IDomainEventDispatcher _dispatcher;
-    private List<IDomainEvent>? _pendingAdministratorEvents;
+    private List<IDomainEvent>? _pendingTransactionEvents;
 
     public AppDbContext(DbContextOptions<AppDbContext> options, IDomainEventDispatcher dispatcher)
         : base(options)
@@ -65,15 +65,10 @@ public sealed class AppDbContext : DbContext, IApplicationDbContext
         {
             result = await base.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (Exception ex) when (TranslateWriteConflict(ex) is { } conflict)
         {
             ChangeTracker.Clear();
-            throw new ConflictException("Stock changed concurrently. Retry the complete request with the same idempotency key.");
-        }
-        catch (Exception ex) when (IsInventoryWriteConflict(ex))
-        {
-            ChangeTracker.Clear();
-            throw new ConflictException("An inventory request conflicted with another write. Retry the complete request with the same idempotency key.");
+            throw conflict;
         }
 
         // Dispatch after commit so handlers observe persisted state (ADR-004).
@@ -82,8 +77,8 @@ public sealed class AppDbContext : DbContext, IApplicationDbContext
             foreach (var entry in ChangeTracker.Entries<AggregateRoot>())
                 entry.Entity.ClearDomainEvents();
 
-            if (_pendingAdministratorEvents is not null)
-                _pendingAdministratorEvents.AddRange(domainEvents);
+            if (_pendingTransactionEvents is not null)
+                _pendingTransactionEvents.AddRange(domainEvents);
             else
                 await _dispatcher.DispatchAsync(domainEvents, cancellationToken);
         }
@@ -125,36 +120,89 @@ public sealed class AppDbContext : DbContext, IApplicationDbContext
         => Database.ExecuteSqlInterpolatedAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({userId.ToString()}, 0))", cancellationToken);
 
-    public async Task ExecuteAdministratorUpdateAsync(Func<Task> operation, CancellationToken cancellationToken)
+    public Task ExecuteAdministratorUpdateAsync(Func<Task> operation, CancellationToken ct)
+        => ExecuteWithDeferredEventsAsync(async () =>
+        {
+            await Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({AdministratorUpdateLockKey})", ct);
+            await operation();
+            return true;
+        }, ct);
+
+    public Task<T> ExecuteAsync<T>(
+        Guid[] warehouseIds, bool changingStatus, Func<Task<T>> operation, CancellationToken ct)
+        => ExecuteWithDeferredEventsAsync(async () =>
+        {
+            // Shared locks allow concurrent movements. A status change waits for them before checking stock.
+            if (changingStatus)
+                await Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM warehouses WHERE \"Id\" = ANY({warehouseIds}) ORDER BY \"Id\" FOR NO KEY UPDATE", ct);
+            else
+                await Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM warehouses WHERE \"Id\" = ANY({warehouseIds}) ORDER BY \"Id\" FOR SHARE", ct);
+            return await operation();
+        }, ct);
+
+    private async Task<T> ExecuteWithDeferredEventsAsync<T>(Func<Task<T>> operation, CancellationToken ct)
     {
-        await using var transaction = await Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, cancellationToken);
-        _pendingAdministratorEvents = [];
+        await using var transaction = await Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, ct);
+        _pendingTransactionEvents = [];
         try
         {
-            await Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({AdministratorUpdateLockKey})", cancellationToken);
-            await operation();
-            await transaction.CommitAsync(cancellationToken);
-            var events = _pendingAdministratorEvents;
-            _pendingAdministratorEvents = null;
-            if (events.Count > 0) await _dispatcher.DispatchAsync(events, cancellationToken);
+            var result = await operation();
+            await transaction.CommitAsync(ct);
+            var events = _pendingTransactionEvents;
+            _pendingTransactionEvents = null;
+            if (events.Count > 0) await _dispatcher.DispatchAsync(events, ct);
+            return result;
         }
         finally
         {
-            _pendingAdministratorEvents = null;
+            _pendingTransactionEvents = null;
         }
     }
 
-    private static bool IsInventoryWriteConflict(Exception exception)
+    private static ConflictException? TranslateWriteConflict(Exception exception)
     {
+        if (exception is DbUpdateConcurrencyException concurrency)
+            return concurrency.Entries.Any(e => e.Entity is Stock)
+                ? new ConflictException("Stock changed concurrently. Retry the complete request with the same idempotency key.",
+                    ErrorCodes.ConcurrencyConflict)
+                : new ConflictException("The resource changed. Reload it before retrying.", ErrorCodes.ConcurrencyConflict);
+
         // Npgsql's execution strategy wraps transient PostgreSQL errors in InvalidOperationException.
         for (Exception? current = exception; current is not null; current = current.InnerException)
         {
-            if (current is PostgresException postgres)
-                return postgres.SqlState is PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.SerializationFailure
-                    || (postgres.SqlState == PostgresErrorCodes.UniqueViolation && postgres.ConstraintName is
-                        "IX_stocks_ProductId_WarehouseId" or "IX_inventory_movements_CreatedBy_IdempotencyKey"
-                        or "IX_inventory_movements_MovementNumber");
+            if (current is not PostgresException postgres) continue;
+            if (postgres.SqlState is PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.SerializationFailure)
+                return ConcurrentInventoryWrite();
+            if (postgres.SqlState != PostgresErrorCodes.UniqueViolation) return null;
+
+            switch (postgres.ConstraintName)
+            {
+                case "IX_inventory_movements_CreatedBy_IdempotencyKey":
+                    return new ConflictException("A request with this key committed concurrently. Retry with the same idempotency key.",
+                        ErrorCodes.IdempotencyInProgress);
+                case "IX_stocks_ProductId_WarehouseId":
+                case "IX_inventory_movements_MovementNumber":
+                    return ConcurrentInventoryWrite();
+            }
+
+            var field = postgres.ConstraintName switch
+            {
+                "IX_products_Sku" => "sku",
+                "IX_warehouses_Code" or "IX_units_of_measure_Code" or "IX_permissions_Code" => "code",
+                "IX_categories_Name" or "IX_brands_Name" or "IX_roles_Name" => "name",
+                "IX_users_Email" => "email",
+                _ => null
+            };
+            return field is null
+                ? new ConflictException("A record with the same unique value already exists.", ErrorCodes.Duplicate)
+                : ConflictException.Duplicate(field, "A record with the same unique value already exists.");
         }
-        return false;
+        return null;
     }
+
+    private static ConflictException ConcurrentInventoryWrite()
+        => new("An inventory request conflicted with another write. Retry the complete request with the same idempotency key.",
+            ErrorCodes.ConcurrencyConflict);
 }

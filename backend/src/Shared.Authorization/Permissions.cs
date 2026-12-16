@@ -14,6 +14,13 @@ public static class Permissions
         public const string Delete = "products.delete";
     }
 
+    public static class Warehouses
+    {
+        public const string Read = "warehouses.read";
+        public const string Manage = "warehouses.manage";
+        public const string ReadPolicy = "WarehouseRead";
+    }
+
     public static class Inventory
     {
         public const string Read = "inventory.read";
@@ -70,6 +77,8 @@ public static class Permissions
         [Products.Create] = "Create products",
         [Products.Update] = "Update products",
         [Products.Delete] = "Delete products",
+        [Warehouses.Read] = "Read warehouses",
+        [Warehouses.Manage] = "Manage warehouses",
         [Inventory.Read] = "Read inventory and stock",
         [Inventory.EntryCreate] = "Create inventory entries",
         [Inventory.ExitCreate] = "Create inventory exits",

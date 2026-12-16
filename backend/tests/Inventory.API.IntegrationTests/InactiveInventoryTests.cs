@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Inventory.Application.Features.Inventory;
 using Inventory.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -37,8 +38,12 @@ public sealed class InactiveInventoryTests(PostgresApiFixture fixture) : IClassF
             .OrderBy(s => s.WarehouseId).Select(s => s.Quantity).ToArrayAsync();
         var movements = await db.InventoryMovements.CountAsync();
         var audit = await db.AuditLogs.CountAsync();
-        await OperationalApiData.ProblemAsync(await client.PostAsJsonAsync("/api/v1/inventory/" + operation,
-            Command(operation, data, Guid.NewGuid())), HttpStatusCode.UnprocessableEntity);
+        var problem = await OperationalApiData.ProblemAsync(await client.PostAsJsonAsync("/api/v1/inventory/" + operation,
+            Command(operation, data, Guid.NewGuid())), HttpStatusCode.UnprocessableEntity,
+            inactive == "product" ? "business_rule" : "warehouse.inactive");
+        if (inactive != "product")
+            Assert.Equal(inactive == "source" ? data.Source : data.Destination,
+                Assert.IsType<JsonElement>(problem.Extensions["details"]).GetProperty("warehouseId").GetGuid());
         Assert.Equal(before, await db.Stocks.AsNoTracking().Where(s => s.ProductId == data.Product)
             .OrderBy(s => s.WarehouseId).Select(s => s.Quantity).ToArrayAsync());
         Assert.Equal(movements, await db.InventoryMovements.CountAsync());
@@ -93,7 +98,7 @@ public sealed class InactiveInventoryTests(PostgresApiFixture fixture) : IClassF
         using var client = await setup.LoginAsync();
         data = product ? data with { Product = Guid.NewGuid() } : data with { Source = Guid.NewGuid() };
         await OperationalApiData.ProblemAsync(await client.PostAsJsonAsync("/api/v1/inventory/" + operation,
-            Command(operation, data, Guid.NewGuid())), HttpStatusCode.NotFound);
+            Command(operation, data, Guid.NewGuid())), HttpStatusCode.NotFound, "not_found");
     }
 
     private static object Command(string operation, InventoryScenario data, Guid key)

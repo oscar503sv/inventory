@@ -68,7 +68,7 @@ public sealed class InventoryIntegrityTests(PostgresApiFixture fixture) : IClass
             Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/v1/inventory/transfers",
                 transfer with { SourceWarehouseId = data.Destination, DestinationWarehouseId = data.Source })).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/v1/warehouses/{data.Destination}",
-                new { name = "Blocked", address = "Blocked" })).StatusCode);
+                new { name = "Blocked", address = "Blocked", version = 1 })).StatusCode);
         }
     }
 
@@ -154,10 +154,10 @@ public sealed class InventoryIntegrityTests(PostgresApiFixture fixture) : IClass
         var second = await Send(client, operation, request);
         Assert.Equal(first with { Lines = second.Lines }, second);
         Assert.Equal(first.Lines, second.Lines);
-        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/v1/inventory/" + operation,
-            Request(operation, data, key, [new(data.Product, 21)]))).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/v1/inventory/entries",
-            Entry(data, 2) with { IdempotencyKey = key })).StatusCode);
+        await OperationalApiData.ProblemAsync(await client.PostAsJsonAsync("/api/v1/inventory/" + operation,
+            Request(operation, data, key, [new(data.Product, 21)])), HttpStatusCode.Conflict, "idempotency.key_conflict");
+        await OperationalApiData.ProblemAsync(await client.PostAsJsonAsync("/api/v1/inventory/entries",
+            Entry(data, 2) with { IdempotencyKey = key }), HttpStatusCode.Conflict, "idempotency.key_conflict");
         await AssertBalances(client, data, operation switch { "entries" => 120, "exits" or "transfers" => 80, _ => 20 },
             operation == "transfers" ? 20 : null, 2);
     }

@@ -10,7 +10,8 @@ public sealed record ProductDto(
     Guid BrandId,
     Guid UnitOfMeasureId,
     decimal MinimumStock,
-    bool IsActive);
+    bool IsActive,
+    uint Version);
 
 public sealed record CategoryDto(Guid Id, string Name, string Description);
 

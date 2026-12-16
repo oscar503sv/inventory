@@ -23,6 +23,8 @@ public sealed class CreateProductCommandValidator : AbstractValidator<CreateProd
     public CreateProductCommandValidator()
     {
         RuleFor(x => x.Sku).NotEmpty().MaximumLength(64);
+        RuleFor(x => x.Code).MaximumLength(64);
+        RuleFor(x => x.Description).MaximumLength(1024);
         RuleFor(x => x.Name).NotEmpty().MaximumLength(256);
         RuleFor(x => x.CategoryId).NotEmpty();
         RuleFor(x => x.BrandId).NotEmpty();
@@ -41,9 +43,9 @@ public sealed class CreateProductCommandHandler : IRequestHandler<CreateProductC
     {
         var sku = request.Sku.Trim();
         if (await _db.Products.AnyAsync(p => p.Sku == sku, cancellationToken))
-            throw new ConflictException($"A product with SKU '{sku}' already exists.");
+            throw ConflictException.Duplicate("sku", $"A product with SKU '{sku}' already exists.");
 
-        await EnsureReferencesExist(request, cancellationToken);
+        await ProductReferences.EnsureExistAsync(_db, request.CategoryId, request.BrandId, request.UnitOfMeasureId, cancellationToken);
 
         var product = Product.Create(
             request.Sku, request.Code, request.Name, request.Description,
@@ -53,15 +55,5 @@ public sealed class CreateProductCommandHandler : IRequestHandler<CreateProductC
         await _db.SaveChangesAsync(cancellationToken);
 
         return product.ToDto();
-    }
-
-    private async Task EnsureReferencesExist(CreateProductCommand request, CancellationToken ct)
-    {
-        if (!await _db.Categories.AnyAsync(c => c.Id == request.CategoryId, ct))
-            throw NotFoundException.For("Category", request.CategoryId);
-        if (!await _db.Brands.AnyAsync(b => b.Id == request.BrandId, ct))
-            throw NotFoundException.For("Brand", request.BrandId);
-        if (!await _db.UnitsOfMeasure.AnyAsync(u => u.Id == request.UnitOfMeasureId, ct))
-            throw NotFoundException.For("UnitOfMeasure", request.UnitOfMeasureId);
     }
 }

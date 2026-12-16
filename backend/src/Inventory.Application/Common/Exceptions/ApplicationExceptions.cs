@@ -1,3 +1,5 @@
+using Inventory.Domain.Common;
+
 namespace Inventory.Application.Common.Exceptions;
 
 /// <summary>A requested resource was not found.</summary>
@@ -17,9 +19,20 @@ public sealed class ForbiddenAccessException : Exception
 }
 
 /// <summary>The request conflicts with the current state (e.g. duplicate unique value).</summary>
-public sealed class ConflictException : Exception
+public sealed class ConflictException(string message, string code = ErrorCodes.Conflict, object? details = null)
+    : Exception(message)
 {
-    public ConflictException(string message) : base(message) { }
+    public string Code { get; } = code;
+    public object? Details { get; } = details;
+
+    public static ConflictException Duplicate(string field, string message)
+        => new(message, ErrorCodes.Duplicate, new { field });
+
+    public static void EnsureVersion(uint current, uint? requested)
+    {
+        if (current != requested)
+            throw new ConflictException("The resource changed. Reload it before retrying.", ErrorCodes.ConcurrencyConflict);
+    }
 }
 
 /// <summary>Aggregated input validation failures (one entry per field).</summary>
@@ -33,4 +46,7 @@ public sealed class ValidationException : Exception
 }
 
 /// <summary>The supplied credentials no longer establish a valid session.</summary>
-public sealed class UnauthorizedException(string message) : Exception(message);
+public sealed class UnauthorizedException(string message, string code = ErrorCodes.AuthRequired) : Exception(message)
+{
+    public string Code { get; } = code;
+}

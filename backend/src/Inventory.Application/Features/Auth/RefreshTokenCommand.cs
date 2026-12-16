@@ -1,3 +1,4 @@
+using Inventory.Domain.Common;
 using FluentValidation;
 using Inventory.Application.Common.Abstractions;
 using Inventory.Application.Common.Exceptions;
@@ -46,13 +47,13 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
         var stored = await _db.RefreshTokens.AsNoTracking().FirstOrDefaultAsync(t => t.TokenHash == incomingHash, cancellationToken);
         if (stored is not null) await RejectReuseAsync(stored, now, cancellationToken);
         if (stored is null || !stored.IsActive(now) || now >= _refreshTokens.GetSessionExpiry(stored.SessionStartedAtUtc))
-            throw new UnauthorizedException("Invalid or expired refresh token.");
+            throw new UnauthorizedException("Invalid or expired refresh token.", ErrorCodes.InvalidRefreshToken);
 
         var user = await _db.Users
             .Include(u => u.Roles)
             .FirstOrDefaultAsync(u => u.Id == stored.UserId, cancellationToken);
         if (user is null || !user.IsActive)
-            throw new UnauthorizedException("Invalid or expired refresh token.");
+            throw new UnauthorizedException("Invalid or expired refresh token.", ErrorCodes.InvalidRefreshToken);
 
         var (token, tokenHash) = _refreshTokens.Generate();
         var replacement = new RefreshToken(user.Id, tokenHash, now, _refreshTokens.GetRefreshTokenExpiry(now), stored.SessionStartedAtUtc);
@@ -68,7 +69,7 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
         {
             var current = await _db.RefreshTokens.AsNoTracking().SingleAsync(t => t.Id == stored.Id, cancellationToken);
             await RejectReuseAsync(current, now, cancellationToken);
-            throw new UnauthorizedException("Invalid or expired refresh token.");
+            throw new UnauthorizedException("Invalid or expired refresh token.", ErrorCodes.InvalidRefreshToken);
         }
 
         var response = new AuthResultDto(
@@ -91,6 +92,6 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             await _db.SaveChangesAsync(ct);
         }, ct);
         // Throw after commit so the rejection cannot roll back revocation or its audit record.
-        throw new UnauthorizedException("Invalid or expired refresh token.");
+        throw new UnauthorizedException("Invalid or expired refresh token.", ErrorCodes.InvalidRefreshToken);
     }
 }

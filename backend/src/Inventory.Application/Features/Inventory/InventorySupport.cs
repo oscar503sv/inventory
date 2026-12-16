@@ -54,7 +54,7 @@ internal static class InventorySupport
             .SingleOrDefaultAsync(m => m.CreatedBy == userId && m.IdempotencyKey == request.IdempotencyKey, ct);
         if (existing is null) return null;
         if (existing.RequestHash != RequestHash(request))
-            throw new ConflictException("This idempotency key was already used with a different request.");
+            throw new ConflictException("This idempotency key was already used with a different request.", ErrorCodes.IdempotencyKeyConflict);
         return existing.ToDto();
     }
 
@@ -77,7 +77,7 @@ internal static class InventorySupport
             .Select(w => (WarehouseStatus?)w.Status).SingleOrDefaultAsync(ct);
         if (status is null) throw NotFoundException.For("Warehouse", warehouseId);
         if (status != WarehouseStatus.Active)
-            throw new DomainException("Inventory movements require an active warehouse.");
+            throw new DomainException("Inventory movements require an active warehouse.", ErrorCodes.WarehouseInactive, new { warehouseId });
     }
 
     /// <summary>Loads the minimum-stock thresholds for the given products, validating they all exist.</summary>

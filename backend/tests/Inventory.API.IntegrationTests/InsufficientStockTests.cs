@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Inventory.Application.Features.Inventory;
 using Inventory.Domain.Inventory;
 using Inventory.Persistence;
@@ -44,7 +45,10 @@ public sealed class InsufficientStockTests(PostgresApiFixture fixture) : IClassF
             ? new CreateExitCommand(data.Source, lines, IdempotencyKey: Guid.NewGuid())
             : new CreateTransferCommand(data.Source, data.Destination, lines, IdempotencyKey: Guid.NewGuid());
         var problem = await OperationalApiData.ProblemAsync(await client.PostAsJsonAsync("/api/v1/inventory/" + operation, command),
-            HttpStatusCode.UnprocessableEntity);
+            HttpStatusCode.UnprocessableEntity, "stock.insufficient");
+        var details = Assert.IsType<JsonElement>(problem.Extensions["details"]);
+        Assert.Equal(data.Product, details.GetProperty("productId").GetGuid());
+        Assert.Equal(data.Source, details.GetProperty("warehouseId").GetGuid());
         Assert.Equal("Insufficient available stock.", problem.Detail);
         Assert.DoesNotContain(data.Product.ToString(), problem.Detail!);
         Assert.DoesNotContain(data.Source.ToString(), problem.Detail!);

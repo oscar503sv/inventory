@@ -24,7 +24,7 @@ public sealed class CreateCategoryCommandHandler : IRequestHandler<CreateCategor
     {
         var name = request.Name.Trim();
         if (await _db.Categories.AnyAsync(c => c.Name == name, cancellationToken))
-            throw new ConflictException($"A category named '{name}' already exists.");
+            throw ConflictException.Duplicate("name", $"A category named '{name}' already exists.");
 
         var category = new Category(request.Name, request.Description);
         _db.Categories.Add(category);
