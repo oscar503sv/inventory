@@ -131,6 +131,52 @@ public sealed class WarehouseAdministrationTests(PostgresApiFixture fixture) : I
     }
 
     [Theory]
+    [InlineData("activate")]
+    [InlineData("deactivate")]
+    public async Task Changing_status_of_missing_warehouse_returns_not_found_for_global_user(string action)
+    {
+        var api = new OperationalApiData(fixture.Factory);
+        var global = await api.UserAsync([Permissions.Warehouses.Manage], [], global: true);
+        using var client = await api.LoginAsync(global);
+        await OperationalApiData.ProblemAsync(
+            await client.PostAsJsonAsync($"{WarehousePath(Guid.NewGuid())}/{action}", new { version = 1 }),
+            HttpStatusCode.NotFound, "not_found");
+    }
+
+    [Fact]
+    public async Task Put_conflicts_when_status_changes_after_it_reads_the_warehouse()
+    {
+        var api = new OperationalApiData(fixture.Factory);
+        var data = await api.SeedAsync();
+        const string editedName = "Concurrent warehouse edit";
+        var pause = new SavePause(db => db.ChangeTracker.Entries<Warehouse>().Any(e =>
+            e.Entity.Id == data.Source && e.Entity.Name == editedName && e.State == EntityState.Modified));
+        using var factory = fixture.Factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddDbContext<AppDbContext>(options => options.AddInterceptors(pause))));
+        using var client = await new OperationalApiData(factory).LoginAsync();
+        var path = WarehousePath(data.Source);
+        var original = (await client.GetFromJsonAsync<WarehouseDto>(path))!;
+        var pending = client.PutAsJsonAsync(path, new { name = editedName, address = "Updated address", original.Version });
+        WarehouseDto inactive;
+        try
+        {
+            await pause.Reached;
+            inactive = await ChangeStatusAsync(client, path, "deactivate", original.Version);
+        }
+        finally
+        {
+            pause.Release();
+        }
+
+        await OperationalApiData.ProblemAsync(await pending, HttpStatusCode.Conflict, "concurrency.conflict");
+        Assert.Equal("Inactive", inactive.Status);
+        Assert.Equal(original.Name, inactive.Name);
+        Assert.Equal(original.Address, inactive.Address);
+        Assert.NotEqual(original.Version, inactive.Version);
+        Assert.Equal(inactive, await client.GetFromJsonAsync<WarehouseDto>(path));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Cannot_deactivate_with_stock_including_fully_reserved_stock(bool reserve)

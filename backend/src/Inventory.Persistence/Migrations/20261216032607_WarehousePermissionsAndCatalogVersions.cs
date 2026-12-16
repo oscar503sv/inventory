@@ -25,6 +25,16 @@ namespace Inventory.Persistence.Migrations
                     AS mapping(old_code, new_code) ON mapping.old_code = existing."Code"
                 JOIN permissions AS added ON added."Code" = mapping.new_code
                 ON CONFLICT ("RoleId", "PermissionId") DO NOTHING;
+
+                INSERT INTO user_permission_overrides ("Id", "UserId", "PermissionId", "OverrideType")
+                SELECT gen_random_uuid(), assignment."UserId", added."Id", assignment."OverrideType"
+                FROM user_permission_overrides AS assignment
+                JOIN permissions AS existing ON existing."Id" = assignment."PermissionId"
+                JOIN (VALUES ('inventory.read', 'warehouses.read'), ('users.manage', 'warehouses.manage'))
+                    AS mapping(old_code, new_code) ON mapping.old_code = existing."Code"
+                JOIN permissions AS added ON added."Code" = mapping.new_code
+                WHERE assignment."OverrideType" IN ('Allow', 'Deny')
+                ON CONFLICT ("UserId", "PermissionId") DO NOTHING;
                 """);
         }
 
