@@ -6,6 +6,7 @@ import {
   Ruler,
   ScrollText,
   Tags,
+  Tag,
   Users,
   Warehouse,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ export type NavigationItemLabelKey =
   | 'nav.items.kardex'
   | 'nav.items.products'
   | 'nav.items.categories'
+  | 'nav.items.brands'
   | 'nav.items.units'
   | 'nav.items.users'
   | 'nav.items.warehouses'
@@ -89,6 +91,13 @@ export const navigationSections: readonly NavigationSection[] = [
         path: '/catalog/categories',
         labelKey: 'nav.items.categories',
         icon: Tags,
+        requiredPermission: permissionCodes.productsRead,
+      },
+      {
+        id: 'brands',
+        path: '/catalog/brands',
+        labelKey: 'nav.items.brands',
+        icon: Tag,
         requiredPermission: permissionCodes.productsRead,
       },
       {

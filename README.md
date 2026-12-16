@@ -107,6 +107,8 @@ Las rutas de Operación incluyen existencias, movimientos (con detalle enlazable
 
 Desde **Movimientos → Nuevo movimiento** se pueden registrar entradas, salidas, transferencias y ajustes, según el permiso de cada tipo y las bodegas asignadas. Si el resultado de un envío es incierto, el formulario conserva el contenido y la clave de idempotencia durante el reintento. Al guardar o recuperar un movimiento ya registrado, se actualizan existencias, movimientos y kardex. Los ajustes registran la cantidad física contada y requieren confirmación.
 
+En **Catálogo → Productos** se puede buscar por SKU, código o nombre, filtrar por estado y paginar desde el servidor. La URL conserva estos filtros. Las rutas de alta y edición y la acción de desactivar dependen de los permisos efectivos. Categorías, marcas y unidades de medida se consultan y crean desde sus propias pantallas.
+
 El job `frontend` de `.github/workflows/validation.yml` ejecuta `npm ci`, typecheck, lint, test y build, separado del job del backend.
 
 ## Contrato de movimientos e integridad

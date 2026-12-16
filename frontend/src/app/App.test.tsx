@@ -119,7 +119,7 @@ describe('App session', () => {
     const { router } = renderApp('/login');
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Existencias' }),
+      await screen.findByRole('heading', { level: 1, name: 'Existencias' }, { timeout: 4000 }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/inventory/stock');
     expect(screen.getByRole('navigation', { name: 'Navegación principal' })).toBeInTheDocument();

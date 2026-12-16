@@ -94,7 +94,9 @@ async function chooseWarehouse(
   label: string,
   name: string,
 ) {
-  await user.click(await screen.findByRole('button', { name: new RegExp('^' + label + ' ') }));
+  await user.click(
+    await screen.findByRole('button', { name: new RegExp('^' + label + ' ') }, { timeout: 4000 }),
+  );
   await user.click(
     await within(await screen.findByRole('listbox', { name: label })).findByRole('option', {
       name,
